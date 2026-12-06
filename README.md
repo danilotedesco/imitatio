@@ -1,133 +1,105 @@
 # Imitatio
 
- **Imitatio** is a multilingual language-learning platform implementing the *Audio Imitatio Protocol*: a structured auditory prompt–response method using timed speech prompts and guided repetition cycles to reinforce pronunciation, phonetic memory, and active recall. It combines a modern Vite/React interface with a programmable Flask text-to-speech backend and supports configurable voices for any language.
- 
- ---
- 
- ## Project structure
- 
- - **vite-app/** → React app (Vite). UI, pedagogical controls, export UI, exam/assessment flows  
- - **static/** → Static `index.html` for quick offline demo or smoke tests  
- - **backend/** → Flask backend that synthesizes MP3s and manages provider fallbacks  
- - **tools/** → helper scripts (voice listing, tooling)  
- - **.github/workflows/** → CI / deployment workflow examples  
- - `QUICK_START.md`, `dev.sh`, `render.yaml`
+**Listen. Imitate. Improve.**
 
----
+Imitatio turns your own texts into listening, repetition and shadowing practice. Import a book chapter, an article or your notes, choose a language, accent and voice, and practise sentence by sentence: listen, wait for your turn, repeat aloud, and move on, at your own pace.
 
-## Features
+It is a **local-first, installable web app**: it starts instantly, works offline, and keeps your documents and recordings on your device. There is no server, no account and no cost.
 
-- Per-item and per-sample audio playback (prompt → learner response)  
-- Exam/assessment mode (configurable per language)  
-- Pedagogical playback controls: pause timing and repetition cycles  
-- Theme toggle (classical serif/parchment vs modern UI)  
-- MP3 export pipeline with backend synthesis and download progress  
-- Modular TTS provider pipeline (Edge, Google TTS, Amazon Polly, eSpeak NG, gTTS)
- - MP3 export pipeline using Microsoft Edge TTS (`edge-tts`) as the single synthesis engine
+> Version 0.1.0 (MVP). The original Imitatio (v1) is preserved at tag `v1-original` and in [`legacy/`](legacy/).
 
----
+## What it does
 
-## Quick start (local testing)
+- **Your material:** paste text, or import PDF, Word (.docx), EPUB, Markdown, TXT, or CSV prompt/response lists (the v1 flashcard format). Review and edit the text before saving; optionally remove page numbers, running headers, citation markers and the reference list.
+- **Units:** practise by phrase, sentence or paragraph. Chapters come from headings, DOCX and EPUB.
+- **Languages and accents:** English (US, UK), French, Italian, Spanish (Spain, Latin America), Portuguese (Brazil, Portugal), German, and Latin (Italian-voice approximation, clearly labelled). Choose and preview any voice installed on your device.
+- **Modes:**
+  - *Listen*: continuous reading with the current sentence highlighted.
+  - *Repeat*: hear a sentence, then repeat it during a pause with a visible countdown.
+  - *Shadow*: speak along with the voice, with a get-ready countdown.
+- **Timing you control:** fixed pause, adaptive pause (measured audio length × multiplier, with minimum and maximum), or manual; repetitions; automatic or manual progression; speed 0.5×–1.5×; optional tone when it is your turn.
+- **Recording (optional):** record yourself during your turn or while shadowing, then play the original, your recording, or both. Recordings stay on the device and can be deleted.
+- **Progress:** position and practised sentences are saved per document; daily goal, 14-day chart, listening and speaking-practice time, history. No invented pronunciation scores.
+- **Comfort:** light, dark and sepia themes, text size and line spacing, immersion (hide text), keyboard shortcuts (Space, ←, →, R, Enter), phone and desktop layouts.
 
-### Static demo
+See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limits (for example: no MP3 download yet, and iOS stops speech when the screen locks).
+
+## Using it
+
+1. Open the app (see *Run locally* below, or a deployed address once approved).
+2. **Install it** for quick access and offline use:
+   - Chrome/Edge (Mac, Windows, Android): the install icon in the address bar, or menu → *Install Imitatio*.
+   - Safari on iPhone/iPad: Share → *Add to Home Screen*. Safari on Mac: File → *Add to Dock*.
+3. Get good voices: Settings → Voices → *How to add better voices*. On Apple devices download "Premium" or "Enhanced" voices; on Windows use Edge's "Natural" voices or add voices in Settings → Speech.
+4. **My Library → New text** or **Import file**, check the language, save, and press play.
+
+Your data stays in this browser on this device. Use **Settings → Your data → Export backup** regularly.
+
+## Run locally
+
+Requirements: [Node.js](https://nodejs.org/) 20 or newer.
+
 ```bash
-cd static
-python -m http.server 8000
-```
-
-Open: http://localhost:8000
-
-### Vite React app
-```bash
-cd vite-app
 npm install
-npm run dev
+npm run dev          # development server at http://localhost:5173
 ```
 
-### Backend (optional — MP3 export)
+Production build (what you would deploy):
+
 ```bash
-cd backend
-python -m venv venv
-source venv/bin/activate      # macOS/Linux
-# .\venv\Scripts\activate     # Windows
-pip install -r requirements.txt
-python app.py
+npm run build        # type-checks, then builds to dist/
+npm run preview      # serves dist/ at http://localhost:4173
 ```
 
-Backend URL in app:
+To open it on your phone from your computer during development, run `npm run dev -- --host` and visit the printed network address (microphone and installation need HTTPS or `localhost`; use a deployed HTTPS address on phones).
 
-```
-http://localhost:5000/synthesize
-```
+## Tests
 
----
-
-## Configuration
-
-The backend now standardizes on Microsoft Edge TTS via the `edge-tts` package.
-
-- Voice mapping and selection are centralized in `backend/voices.py` using `VOICE_MAP` and `pick_voice()`.
-- The only optional environment variable used by the synthesis pipeline is `DEFAULT_VOICE_GENDER` (defaults to `female`).
-
-Language-specific voice choices are taken from `VOICE_MAP`. If a language or gender is not recognized, the backend falls back to `en-US-JennyNeural`.
-
----
-
-## Listing provider voices
-
-### Google Cloud
 ```bash
-python tools/list_google_voices.py
+npm test             # unit tests (Vitest)
+npm run build && npm run test:e2e   # browser tests (Playwright; uses Chrome)
 ```
 
-### Amazon Polly
-```bash
-pip install boto3
-python tools/list_polly_voices.py
+The first Playwright run may need `npx playwright install chromium` (or set `CHROME_PATH` to a Chrome binary). See [TESTING.md](TESTING.md) for what is covered and the manual device checklist.
+
+## Deploy (static hosting; nothing runs on a server)
+
+The `dist/` folder is a complete static site. Any HTTPS static host works:
+
+- **GitHub Pages:** build with `BASE_PATH=/imitatio/ npm run build` (or keep the default relative base `./`), then publish `dist/` with the Pages action or the `gh-pages` branch.
+- **Netlify / Cloudflare Pages:** build command `npm run build`, output directory `dist`.
+
+Deployment makes the app public; it is not done without the owner's approval (see DECISIONS.md D4).
+
+## Project documents
+
+| File | Purpose |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Technical architecture, engine comparison, data model |
+| [DECISIONS.md](DECISIONS.md) | Decisions awaiting approval and decisions taken |
+| [ROADMAP.md](ROADMAP.md) | Phases and measurable acceptance criteria |
+| [TASKS.md](TASKS.md) | Done, waiting, next |
+| [TESTING.md](TESTING.md) | Test procedures, results, device checklist |
+| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Limitations and unimplemented features |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| [docs/ASSESSMENT.md](docs/ASSESSMENT.md) | Assessment of the original app and materials |
+
+## Project structure
+
+```
+src/core      segmentation, clean-up, timing, practice sequencer (pure, tested)
+src/extract   PDF, DOCX, EPUB, Markdown, TXT, CSV → text
+src/audio     device voices, microphone, cue tone
+src/storage   IndexedDB library, progress, recordings, statistics, backup
+src/ui        screens and components
+tests/        unit and end-to-end tests, fixtures
+legacy/       original Imitatio v1
 ```
 
-### eSpeak NG (local fallback)
-```bash
-brew install espeak-ng
-```
+## Privacy
 
----
-
-## Notes & caveats
-
-- Browser-native TTS quality varies across OS and browser  
-- Backend requires `ffmpeg` for audio manipulation  
-- `espeak-ng` provides strong phonetic fallback but sounds synthetic  
-- Google Cloud TTS requires credentials and `ENABLE_GOOGLE_TTS=1`
-
----
-
-## Methodology — Audio Imitatio Protocol
-
-The **Audio Imitatio Protocol** uses timed auditory prompts followed by guided imitation cycles:
-
-prompt → imitation → spaced pause → repeated prompt
-
-This structure optimizes phonetic acquisition, pronunciation stability, and active recall across languages.
-
----
-
-## Multilingual recommendations
-
-- Use ISO language codes (`English`, `Portuguese`, `Spanish`, `French`, `Italian`, `Greek`, `Latin`, `Polish`,`German`,`Russian`)  
-- Choose fallback voices with similar phonology when native voices are weak  
-- Enable exam mode for research or measurable assessment
-
----
-
- ## Development
- 
- - See `QUICK_START.md` for deployment details  
- - CI workflows are in `.github/workflows/`  
- - New TTS providers should include helper scripts in `tools/`
-
----
+Imitatio has no server, analytics, cookies or accounts. Files are read in your browser. The microphone is used only when you turn on recording. Some browser voices labelled "online" are provided by your browser vendor over the internet; device voices work offline.
 
 ## License
 
-Add your preferred license file (`LICENSE`) and maintainer contact info.
+Not yet chosen (decision D3 in DECISIONS.md). Until then, all rights reserved by the author. Third-party libraries keep their own licences (MIT, ISC, BSD-2-Clause, Apache-2.0).

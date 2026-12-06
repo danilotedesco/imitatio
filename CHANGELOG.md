@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] — 2026-12-06 — Imitatio v2 MVP
+
+A complete rewrite as a local-first, installable web app. No server.
+
+### Added
+- Library stored on the device (IndexedDB): paste text or import TXT, Markdown, CSV, PDF, DOCX and EPUB; review and edit before saving; edit, search and delete later.
+- Optional clean-up for PDFs and papers: join wrapped lines and hyphenation, remove page numbers and repeated headers/footers, citation markers and the final references section.
+- Segmentation into phrases, sentences or paragraphs, with chapters from headings, DOCX and EPUB, and abbreviation handling in English, French, Italian, Spanish, Portuguese, German and Latin.
+- Languages and accents: English (US, UK), French, Italian, Spanish (Spain, Latin America), Portuguese (Brazil, Portugal), German, Latin (Italian-voice approximation, labelled).
+- Voice choice per language with preview, quality ranking and clear guidance when no voice is installed.
+- Practice modes: Listen (continuous reading with sentence highlighting), Repeat (listen-and-repeat), Shadow (speak along with a get-ready countdown).
+- Practice pause: fixed, adaptive (measured audio duration × multiplier with min/max) or manual; visible countdown; optional tone; skip pause.
+- Repetitions, automatic or manual progression, pause between segments, speed 0.5×–1.5×, previous/next/repeat, position slider, chapter navigation, keyboard shortcuts.
+- Optional recording during your turn or while shadowing; play original, your recording, or both; delete recordings.
+- Immersion option (hide text until revealed).
+- Saved position and practised segments per document; Home "Continue" card.
+- Progress: daily goal, 14-day chart, listening and speaking-practice time, segments, completed documents, history.
+- Settings: light/dark/sepia/automatic theme, text size, line spacing, voices, practice defaults, microphone and recordings, backup export/restore, delete all data.
+- CSV import keeps the v1 prompt/response format (choose which column to practise; optionally speak the prompt first).
+- Offline support and installation (service worker, manifest, icons); screen wake lock and lock-screen controls where supported.
+- Unit tests (Vitest) and end-to-end tests (Playwright, desktop/mobile/offline).
+
+### Changed
+- Removed the Flask/Render backend and edge-tts dependency (no cold starts, no text sent to a server).
+
+### Preserved
+- The original application is unchanged at tag `v1-original` and in `legacy/`.
+
+## [1.x] — before 2026-12 — original Imitatio
+
+React + Vite front end with CSV flashcards and browser speech; Flask + edge-tts back end on Render for MP3 export. See `legacy/README.md`.
