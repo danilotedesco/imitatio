@@ -258,6 +258,7 @@ function Review({ draft, setDraft, defaultLang, onCancel }: { draft: Draft; setD
               setEdited(true);
             }}
             style={{ minHeight: 360 }}
+            data-testid="doc-text"
             aria-describedby="text-stats"
           />
         </label>

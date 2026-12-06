@@ -8,6 +8,7 @@ function Num({ label, value, onChange, min, max, step = 0.5, suffix = 's' }: { l
       <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
         <input
           type="number"
+          aria-label={label}
           value={value}
           min={min}
           max={max}

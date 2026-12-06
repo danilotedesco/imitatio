@@ -358,6 +358,11 @@ function PracticeSession({ doc, initialProgress, practice }: { doc: ImitatioDoc;
       )}
       {!showSettings && micError && <p className="notice error">{micError}</p>}
 
+      {mode === 'listen' && hidden && (
+        <button className="ghost" style={{ alignSelf: 'center' }} onClick={() => setRevealed(true)}>
+          <Icon name="eye" size={16} /> Reveal text
+        </button>
+      )}
       {mode === 'listen' ? (
         <Reader sections={sections} segments={segments} index={index} hidden={hidden} onPick={(i) => engineRef.current?.goTo(i)} sectionIdx={sectionIdx} />
       ) : (
