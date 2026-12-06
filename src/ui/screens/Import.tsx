@@ -1,0 +1,280 @@
+import { useMemo, useRef, useState } from 'react';
+import { ACCEPTED_EXTENSIONS, csvToText, decodeText, extractFile, ExtractionError, kindFromName } from '../../extract';
+import { cleanupText, DEFAULT_CLEANUP, type CleanupOptions } from '../../core/cleanup';
+import { guessLanguage, LANGUAGES } from '../../core/languages';
+import { parseSections, segmentText } from '../../core/segment';
+import type { SourceKind } from '../../core/types';
+import { newId, saveDoc } from '../../storage/db';
+import { navigate } from '../../router';
+import { updateSettings, useSettings } from '../../settings';
+import { Icon } from '../components/Icon';
+import { LanguageSelect, VoiceSelect } from '../components/common';
+
+interface Draft {
+  title: string;
+  raw: string;
+  kind: SourceKind;
+  fileName?: string;
+  warnings: string[];
+  csvFile?: File;
+  csvColumn: number;
+}
+
+function defaultLangFor(text: string, fallback: string) {
+  const g = guessLanguage(text);
+  if (!g) return fallback;
+  if (fallback.split('-')[0] === g) return fallback;
+  return LANGUAGES.find((l) => l.tag.split('-')[0] === g)?.tag ?? fallback;
+}
+
+export function Import({ tab }: { tab: 'paste' | 'file' }) {
+  const settings = useSettings();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [pasteTitle, setPasteTitle] = useState('');
+  const [pasteText, setPasteText] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function handleFile(file: File) {
+    setError(null);
+    setBusy(`Reading ${file.name}…`);
+    try {
+      const r = await extractFile(file, { onProgress: (p, t) => setBusy(`Reading page ${p} of ${t}…`) });
+      setDraft({ title: r.title, raw: r.text, kind: r.kind, fileName: file.name, warnings: r.warnings, csvFile: r.kind === 'csv' ? file : undefined, csvColumn: 0 });
+    } catch (e) {
+      setError(e instanceof ExtractionError ? e.message : `This file could not be read: ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (draft) return <Review draft={draft} setDraft={setDraft} defaultLang={settings.defaultLang} onCancel={() => setDraft(null)} />;
+
+  return (
+    <div className="page fade-in">
+      <div className="page-head">
+        <h1>Add to library</h1>
+        <div className="segmented" role="group" aria-label="Import method">
+          <button aria-pressed={tab === 'paste'} onClick={() => navigate('/import?tab=paste')}>
+            Paste text
+          </button>
+          <button aria-pressed={tab === 'file'} onClick={() => navigate('/import?tab=file')}>
+            Import file
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
+      {tab === 'paste' ? (
+        <section className="card stack">
+          <label>
+            Title
+            <input type="text" value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} placeholder="e.g. Chapter 3 — Pronunciation notes" />
+          </label>
+          <label>
+            Text
+            <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Paste or type the text you want to practise. Use a line starting with # for chapter titles." />
+          </label>
+          <div className="row">
+            <button
+              className="primary"
+              disabled={!pasteText.trim()}
+              onClick={() =>
+                setDraft({
+                  title: pasteTitle.trim() || pasteText.trim().split(/\s+/).slice(0, 6).join(' '),
+                  raw: pasteText,
+                  kind: 'paste',
+                  warnings: [],
+                  csvColumn: 0,
+                })
+              }
+            >
+              Continue
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section
+          className={`card dropzone ${over ? 'over' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            const f = e.dataTransfer.files[0];
+            if (f) void handleFile(f);
+          }}
+        >
+          <Icon name="upload" size={30} />
+          <p style={{ color: 'var(--text)' }}>{busy ?? 'Drop a file here, or choose one'}</p>
+          <p className="small">PDF, Word (.docx), EPUB, Markdown, TXT, CSV — read on your device, never uploaded.</p>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={ACCEPTED_EXTENSIONS.join(',')}
+            className="visually-hidden"
+            data-testid="file-input"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleFile(f);
+              e.target.value = '';
+            }}
+          />
+          <button className="primary" disabled={!!busy} onClick={() => fileInput.current?.click()}>
+            Choose file
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Review({ draft, setDraft, defaultLang, onCancel }: { draft: Draft; setDraft: (d: Draft) => void; defaultLang: string; onCancel: () => void }) {
+  const isPdfLike = draft.kind === 'pdf';
+  const [cleanup, setCleanup] = useState<CleanupOptions>(isPdfLike ? DEFAULT_CLEANUP : { joinLines: draft.kind === 'txt', removeCitations: false, removePageArtifacts: false, removeReferences: false });
+  const cleaned = useMemo(() => (draft.kind === 'csv' ? draft.raw : cleanupText(draft.raw, cleanup)), [draft.raw, draft.kind, cleanup]);
+  const [text, setText] = useState(cleaned);
+  const [edited, setEdited] = useState(false);
+  const [lang, setLang] = useState(() => defaultLangFor(cleaned, defaultLang));
+  const [promptLang, setPromptLang] = useState(draft.kind === 'csv' ? 'en-US' : '');
+  const [title, setTitle] = useState(draft.title);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Re-apply clean-up when options change, unless the user already edited by hand.
+  const [lastCleaned, setLastCleaned] = useState(cleaned);
+  if (cleaned !== lastCleaned) {
+    setLastCleaned(cleaned);
+    if (!edited) setText(cleaned);
+  }
+
+  const stats = useMemo(() => {
+    const sections = parseSections(text);
+    return { sections: sections.filter((s) => s.title).length, sentences: segmentText(text, 'sentence', lang).length, words: text.split(/\s+/).filter(Boolean).length };
+  }, [text, lang]);
+
+  async function changeCsvColumn(col: number) {
+    if (!draft.csvFile) return;
+    const r = await csvToText(decodeText(await draft.csvFile.arrayBuffer()), col);
+    setDraft({ ...draft, raw: r.text, csvColumn: col });
+    setEdited(false);
+  }
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    try {
+      const id = newId();
+      await saveDoc({
+        id,
+        title: title.trim() || 'Untitled',
+        text: text.trim(),
+        lang,
+        promptLang: promptLang || undefined,
+        source: { kind: draft.kind, fileName: draft.fileName },
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      updateSettings({ defaultLang: lang });
+      navigate(`/practice/${id}`);
+    } catch (e) {
+      setError(`Could not save: ${(e as Error).message}. Your browser storage may be full or disabled (private browsing).`);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="page fade-in">
+      <div className="page-head">
+        <div>
+          <h1>Review text</h1>
+          <p className="muted small">Check and edit the text before saving. {draft.fileName && `From ${draft.fileName}.`}</p>
+        </div>
+        <button className="ghost" onClick={onCancel}>
+          <Icon name="back" size={16} /> Back
+        </button>
+      </div>
+      {draft.warnings.map((w) => (
+        <p key={w} className="notice warn small">
+          {w}
+        </p>
+      ))}
+      {error && <p className="notice error">{error}</p>}
+      <section className="card stack">
+        <label>
+          Title
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <div className="grid-2">
+          <LanguageSelect value={lang} onChange={setLang} label="Language and accent to practise" />
+          <VoiceSelect lang={lang} />
+        </div>
+        {draft.kind === 'csv' && (
+          <div className="grid-2">
+            <label>
+              Column to practise
+              <select value={draft.csvColumn} onChange={(e) => void changeCsvColumn(Number(e.target.value))}>
+                <option value={0}>First column (second column is the prompt)</option>
+                <option value={1}>Second column (first column is the prompt)</option>
+              </select>
+            </label>
+            <LanguageSelect value={promptLang} onChange={setPromptLang} label="Prompt language" />
+          </div>
+        )}
+        {draft.kind !== 'csv' && draft.kind !== 'paste' && (
+          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 6 }}>
+            <legend className="small muted" style={{ marginBottom: 6 }}>
+              Clean-up (optional)
+            </legend>
+            <label className="inline">
+              <input type="checkbox" checked={cleanup.joinLines} onChange={(e) => setCleanup({ ...cleanup, joinLines: e.target.checked })} /> Join broken lines and hyphenated words
+            </label>
+            <label className="inline">
+              <input type="checkbox" checked={cleanup.removePageArtifacts} onChange={(e) => setCleanup({ ...cleanup, removePageArtifacts: e.target.checked })} /> Remove page numbers and repeated headers/footers
+            </label>
+            <label className="inline">
+              <input type="checkbox" checked={cleanup.removeCitations} onChange={(e) => setCleanup({ ...cleanup, removeCitations: e.target.checked })} /> Remove citation markers like [12] or (Smith, 2020)
+            </label>
+            <label className="inline">
+              <input type="checkbox" checked={cleanup.removeReferences} onChange={(e) => setCleanup({ ...cleanup, removeReferences: e.target.checked })} /> Remove the final References / Bibliography section
+            </label>
+            {edited && <p className="small muted">You edited the text by hand, so changing these options no longer replaces it.</p>}
+          </fieldset>
+        )}
+        <label>
+          Text
+          <textarea
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setEdited(true);
+            }}
+            style={{ minHeight: 360 }}
+            aria-describedby="text-stats"
+          />
+        </label>
+        <p id="text-stats" className="small muted">
+          {stats.words.toLocaleString()} words · {stats.sentences.toLocaleString()} sentences{stats.sections ? ` · ${stats.sections} sections` : ''}. Lines starting with “# ” become chapters; blank lines separate paragraphs.
+        </p>
+        <div className="row">
+          <button className="primary" onClick={save} disabled={saving || !text.trim()}>
+            <Icon name="check" size={16} /> Save and practise
+          </button>
+          <button className="ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export { kindFromName };
