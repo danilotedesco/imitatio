@@ -48,7 +48,7 @@
   --surface: #fbf5e7;
   --surface-2: #ece0c4;
   --text: #3a2e20;
-  --muted: #7a6a54;
+  --muted: #6a5b46;
   --border: #e0d2b2;
   --accent: #7b4a28;
   --accent-strong: #643b1f;
@@ -313,3 +313,6 @@ button.icon-btn.small-icon { width: 34px; height: 34px; }
 .about ul { margin: 0; padding-left: 20px; line-height: 1.7; }
 .about .refs { padding-left: 20px; line-height: 1.6; display: flex; flex-direction: column; gap: 8px; }
 .about details summary { cursor: pointer; }
+
+/* Review filters: wrap on narrow screens instead of overflowing the page. */
+.segmented.wrap { flex-wrap: wrap; max-width: 100%; border-radius: 18px; }

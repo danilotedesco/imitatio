@@ -75,7 +75,7 @@ export function Review() {
       ) : (
         <>
           <div className="row">
-            <div className="segmented" role="group" aria-label="Show">
+            <div className="segmented wrap" role="group" aria-label="Show">
               {(
                 [
                   ['due', 'Due'],

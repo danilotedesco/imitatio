@@ -1,6 +1,6 @@
 {
   "name": "imitatio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Imitatio — Listen. Imitate. Improve. A local-first language lab for listening, repetition and shadowing with your own texts.",
   "type": "module",
