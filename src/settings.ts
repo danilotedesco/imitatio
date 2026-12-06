@@ -22,7 +22,7 @@ export const DEFAULT_PRACTICE: PracticeSettings = {
   level: 'sentence',
   rate: 1,
   repetitions: 1,
-  wait: { mode: 'proportional', fixedSeconds: 3, multiplier: 1.5, minSeconds: 1.5, maxSeconds: 20 },
+  wait: { mode: 'proportional', fixedSeconds: 3, multiplier: 1.5, prepSeconds: 0.5, minSeconds: 1.5, maxSeconds: 20 },
   gapSeconds: 0.6,
   shadowGapSeconds: 1,
   leadInSeconds: 0,

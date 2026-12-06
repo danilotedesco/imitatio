@@ -1,4 +1,12 @@
-export type SourceKind = 'paste' | 'txt' | 'md' | 'pdf' | 'docx' | 'epub' | 'csv';
+export type SourceKind = 'paste' | 'txt' | 'md' | 'pdf' | 'docx' | 'epub' | 'csv' | 'audio';
+
+/** A time interval in an imported audio file, in seconds. */
+export interface AudioClip {
+  start: number;
+  end: number;
+  /** Optional transcript or label typed by the learner (never generated automatically). */
+  text?: string;
+}
 
 export interface ImitatioDoc {
   id: string;
@@ -14,6 +22,13 @@ export interface ImitatioDoc {
   /** Language of the prompt side of pairs (CSV), if any. */
   promptLang?: string;
   source: { kind: SourceKind; fileName?: string };
+  /**
+   * Audio documents only: learner-defined intervals of the imported recording.
+   * The audio itself is stored separately (IndexedDB store "media").
+   */
+  clips?: AudioClip[];
+  /** Audio documents only: metadata of the stored recording. */
+  media?: { mime: string; size: number; durationSec?: number };
   createdAt: number;
   updatedAt: number;
 }
@@ -28,6 +43,8 @@ export interface Segment {
   prompt?: string;
   section: number;
   paragraph: number;
+  /** For audio documents: the interval of the imported recording to play instead of synthesising text. */
+  clip?: { start: number; end: number };
 }
 
 export interface Section {
@@ -43,8 +60,10 @@ export interface WaitSettings {
   mode: WaitMode;
   /** Used when mode = fixed. */
   fixedSeconds: number;
-  /** Used when mode = proportional: wait = audio duration × multiplier, clamped. */
+  /** Used when mode = proportional: wait = clamp(audio duration × multiplier + prepSeconds, min, max). */
   multiplier: number;
+  /** Added to the adaptive pause to allow time to start speaking (seconds). */
+  prepSeconds: number;
   minSeconds: number;
   maxSeconds: number;
 }
@@ -97,7 +116,98 @@ export interface RecordingEntry {
 
 export interface DailyStats {
   date: string; // YYYY-MM-DD local
+  /** Measured playback time of the model (synthetic voice or imported audio). */
   listenMs: number;
+  /**
+   * Speaking-practice opportunity: time of the learner's turns (repeat) and of
+   * shadowed playback. An estimate of opportunity, not proof that the learner spoke.
+   */
   speakMs: number;
+  /** Segment completions (a segment practised twice counts twice). */
   segments: number;
+  /** Number of model playbacks (added in data version 2; absent in older records). */
+  plays?: number;
+  /** Measured duration of microphone recordings (added in data version 2). */
+  recordedMs?: number;
+  /** Review ratings given (added in data version 2). */
+  reviews?: number;
+}
+
+/** Learner's own judgement of a marked segment. Not an objective assessment. */
+export type ReviewStatus = 'needs' | 'getting' | 'comfortable';
+
+export interface ReviewItem {
+  key: string; // `${docId}:${segId}`
+  docId: string;
+  segId: string;
+  /** Copy of the segment text (so the item survives re-segmentation and edits). */
+  text: string;
+  prompt?: string;
+  clip?: { start: number; end: number };
+  lang: string;
+  status: ReviewStatus;
+  /** Index into the interval ladder (see core/review.ts). */
+  step: number;
+  /** Local calendar date (YYYY-MM-DD) on or after which the item is due. */
+  due: string;
+  createdAt: number;
+  /** Local date of the last rating. */
+  lastReviewed?: string;
+  /** Number of distinct days on which the item was rated. */
+  reviews: number;
+  /** Schedule before the first rating of `lastReviewed`, so re-rating the same day replaces rather than compounds. */
+  base?: { step: number; due: string; status: ReviewStatus };
+}
+
+/** Optional, quick self-report after a session (1–5). Learner perceptions, not validated measures. */
+export interface SelfReport {
+  confidence?: number;
+  comfort?: number;
+  difficulty?: number;
+  satisfaction?: number;
+  note?: string;
+  at: number;
+}
+
+export interface SessionRecord {
+  /** Random local identifier (not linked to any person). */
+  id: string;
+  docId: string;
+  /** Epoch ms. */
+  startedAt: number;
+  endedAt: number;
+  /** Local date the session started (YYYY-MM-DD). */
+  date: string;
+  /** Practice modes used during the session, in order of first use. */
+  modes: PracticeMode[];
+  /** Guided routine preset, if the session was a guided routine. */
+  guided?: string;
+  /** Review session (practising due marked segments). */
+  review?: boolean;
+  /** Time the engine was running (paused time excluded). Measured. */
+  activeMs: number;
+  /** Measured model playback time. */
+  listenMs: number;
+  /** Speaking opportunity (turns + shadowed playback). Estimate, see DailyStats.speakMs. */
+  speakOpportunityMs: number;
+  /** Measured recording duration. */
+  recordedMs: number;
+  plays: number;
+  segmentsCompleted: number;
+  reviewsRated: number;
+  settings: {
+    rate: number;
+    level: SegmentLevel;
+    repetitions: number;
+    waitMode: WaitMode;
+    multiplier: number;
+    prepSeconds: number;
+    minSeconds: number;
+    maxSeconds: number;
+    fixedSeconds: number;
+    record: boolean;
+    hideText: boolean;
+  };
+  appVersion: string;
+  selfReport?: SelfReport;
 }

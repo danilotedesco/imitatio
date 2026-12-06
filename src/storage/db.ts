@@ -1,25 +1,64 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { DailyStats, DocProgress, ImitatioDoc, RecordingEntry } from '../core/types';
+import type { DailyStats, DocProgress, ImitatioDoc, RecordingEntry, ReviewItem, SessionRecord } from '../core/types';
+
+export interface MediaEntry {
+  docId: string;
+  blob: Blob;
+  mime: string;
+  size: number;
+  fileName?: string;
+  createdAt: number;
+}
 
 interface ImitatioDB extends DBSchema {
   docs: { key: string; value: ImitatioDoc; indexes: { updatedAt: number } };
   progress: { key: string; value: DocProgress };
   recordings: { key: string; value: RecordingEntry; indexes: { docId: string } };
   daily: { key: string; value: DailyStats };
+  // Added in version 2:
+  review: { key: string; value: ReviewItem; indexes: { docId: string; due: string } };
+  sessions: { key: string; value: SessionRecord; indexes: { date: string; docId: string } };
+  media: { key: string; value: MediaEntry };
 }
+
+/**
+ * Database versions:
+ *   1 (v0.1.0): docs, progress, recordings, daily
+ *   2 (v0.2.0): + review (marked segments), sessions (activity log), media (imported audio)
+ * Upgrades only ever add stores; existing stores and their data are never
+ * modified or deleted by a migration.
+ */
+export const DB_NAME = 'imitatio';
+export const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<ImitatioDB>> | null = null;
 
 export function db() {
   if (!dbPromise) {
-    dbPromise = openDB<ImitatioDB>('imitatio', 1, {
-      upgrade(d) {
-        const docs = d.createObjectStore('docs', { keyPath: 'id' });
-        docs.createIndex('updatedAt', 'updatedAt');
-        d.createObjectStore('progress', { keyPath: 'docId' });
-        const rec = d.createObjectStore('recordings', { keyPath: 'key' });
-        rec.createIndex('docId', 'docId');
-        d.createObjectStore('daily', { keyPath: 'date' });
+    dbPromise = openDB<ImitatioDB>(DB_NAME, DB_VERSION, {
+      upgrade(d, oldVersion) {
+        if (oldVersion < 1) {
+          const docs = d.createObjectStore('docs', { keyPath: 'id' });
+          docs.createIndex('updatedAt', 'updatedAt');
+          d.createObjectStore('progress', { keyPath: 'docId' });
+          const rec = d.createObjectStore('recordings', { keyPath: 'key' });
+          rec.createIndex('docId', 'docId');
+          d.createObjectStore('daily', { keyPath: 'date' });
+        }
+        if (oldVersion < 2) {
+          const review = d.createObjectStore('review', { keyPath: 'key' });
+          review.createIndex('docId', 'docId');
+          review.createIndex('due', 'due');
+          const sessions = d.createObjectStore('sessions', { keyPath: 'id' });
+          sessions.createIndex('date', 'date');
+          sessions.createIndex('docId', 'docId');
+          d.createObjectStore('media', { keyPath: 'docId' });
+        }
+      },
+      blocking() {
+        // Another tab wants to upgrade the database: close so it can proceed.
+        void dbPromise?.then((x) => x.close());
+        dbPromise = null;
       },
     });
   }
@@ -58,11 +97,12 @@ export async function touchDoc(id: string) {
 
 export async function deleteDoc(id: string) {
   const d = await db();
-  const tx = d.transaction(['docs', 'progress', 'recordings'], 'readwrite');
+  const tx = d.transaction(['docs', 'progress', 'recordings', 'review', 'media'], 'readwrite');
   await tx.objectStore('docs').delete(id);
   await tx.objectStore('progress').delete(id);
-  const recs = await tx.objectStore('recordings').index('docId').getAllKeys(id);
-  for (const k of recs) await tx.objectStore('recordings').delete(k);
+  await tx.objectStore('media').delete(id);
+  for (const k of await tx.objectStore('recordings').index('docId').getAllKeys(id)) await tx.objectStore('recordings').delete(k);
+  for (const k of await tx.objectStore('review').index('docId').getAllKeys(id)) await tx.objectStore('review').delete(k);
   await tx.done;
 }
 
@@ -85,6 +125,7 @@ export async function listProgress(): Promise<DocProgress[]> {
 export const recKey = (docId: string, segId: string) => `${docId}:${segId}`;
 
 export async function saveRecording(docId: string, segId: string, blob: Blob, durationMs: number) {
+  requestPersistence();
   await (await db()).put('recordings', { key: recKey(docId, segId), docId, segId, blob, mime: blob.type, durationMs, createdAt: Date.now() });
 }
 
@@ -116,16 +157,18 @@ export function localDate(t = Date.now()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const STAT_FIELDS = ['listenMs', 'speakMs', 'segments', 'plays', 'recordedMs', 'reviews'] as const;
+
+export function emptyStats(date: string): Required<DailyStats> {
+  return { date, listenMs: 0, speakMs: 0, segments: 0, plays: 0, recordedMs: 0, reviews: 0 };
+}
+
 export async function addStats(delta: Partial<Omit<DailyStats, 'date'>>, date = localDate()) {
   const d = await db();
   const tx = d.transaction('daily', 'readwrite');
-  const cur = (await tx.store.get(date)) ?? { date, listenMs: 0, speakMs: 0, segments: 0 };
-  await tx.store.put({
-    date,
-    listenMs: cur.listenMs + (delta.listenMs ?? 0),
-    speakMs: cur.speakMs + (delta.speakMs ?? 0),
-    segments: cur.segments + (delta.segments ?? 0),
-  });
+  const cur = { ...emptyStats(date), ...((await tx.store.get(date)) ?? {}) };
+  for (const f of STAT_FIELDS) cur[f] = (cur[f] ?? 0) + Math.max(0, delta[f] ?? 0);
+  await tx.store.put(cur);
   await tx.done;
 }
 
@@ -133,42 +176,133 @@ export async function listStats(): Promise<DailyStats[]> {
   return (await db()).getAll('daily');
 }
 
+// ---------- review (marked segments) ----------
+
+export async function listReview(docId?: string): Promise<ReviewItem[]> {
+  const d = await db();
+  return docId ? d.getAllFromIndex('review', 'docId', docId) : d.getAll('review');
+}
+
+export async function getReview(key: string) {
+  return (await db()).get('review', key);
+}
+
+export async function putReview(item: ReviewItem) {
+  await (await db()).put('review', item);
+}
+
+export async function deleteReview(key: string) {
+  await (await db()).delete('review', key);
+}
+
+// ---------- sessions ----------
+
+export async function saveSession(s: SessionRecord) {
+  await (await db()).put('sessions', s);
+}
+
+export async function listSessions(): Promise<SessionRecord[]> {
+  const all = await (await db()).getAll('sessions');
+  return all.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export async function getSession(id: string) {
+  return (await db()).get('sessions', id);
+}
+
+// ---------- media (imported audio) ----------
+
+export async function saveMedia(m: MediaEntry) {
+  await (await db()).put('media', m);
+  requestPersistence();
+}
+
+export async function getMedia(docId: string) {
+  return (await db()).get('media', docId);
+}
+
 // ---------- backup ----------
 
 export interface Backup {
   app: 'imitatio';
-  version: 1;
+  /** 1: docs, progress, daily. 2: + review, sessions. Recordings and imported audio are never included. */
+  version: 1 | 2;
   exportedAt: string;
+  appVersion?: string;
   docs: ImitatioDoc[];
   progress: DocProgress[];
   daily: DailyStats[];
+  review?: ReviewItem[];
+  sessions?: SessionRecord[];
 }
 
-/** Export documents, progress and statistics (recordings are not included). */
-export async function exportBackup(): Promise<Backup> {
+/** Export documents, progress, statistics, marked segments and session history (no recordings, no audio files). */
+export async function exportBackup(appVersion?: string): Promise<Backup> {
   const d = await db();
-  return { app: 'imitatio', version: 1, exportedAt: new Date().toISOString(), docs: await d.getAll('docs'), progress: await d.getAll('progress'), daily: await d.getAll('daily') };
+  return {
+    app: 'imitatio',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    appVersion,
+    docs: await d.getAll('docs'),
+    progress: await d.getAll('progress'),
+    daily: await d.getAll('daily'),
+    review: await d.getAll('review'),
+    sessions: await d.getAll('sessions'),
+  };
 }
 
-export async function importBackup(data: unknown): Promise<{ docs: number }> {
-  const b = data as Backup;
-  if (!b || b.app !== 'imitatio' || !Array.isArray(b.docs)) throw new Error('This file is not an Imitatio backup.');
+function isObj(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === 'object';
+}
+
+/**
+ * Restore a backup (version 1 or 2). Merges into existing data: documents,
+ * progress, review items and sessions with the same id are replaced by the
+ * backup's copy; daily statistics keep the larger value per field so that
+ * restoring the same backup twice does not double-count.
+ */
+export async function importBackup(data: unknown): Promise<{ docs: number; review: number; sessions: number }> {
+  if (!isObj(data) || data.app !== 'imitatio' || !Array.isArray(data.docs)) throw new Error('This file is not an Imitatio backup.');
+  if (data.version !== 1 && data.version !== 2) throw new Error('This backup was made by a newer version of Imitatio. Update the app first.');
+  const b = data as unknown as Backup;
   const d = await db();
-  const tx = d.transaction(['docs', 'progress', 'daily'], 'readwrite');
-  for (const doc of b.docs) if (doc?.id && typeof doc.text === 'string') await tx.objectStore('docs').put(doc);
-  for (const p of b.progress ?? []) if (p?.docId) await tx.objectStore('progress').put(p);
+  const tx = d.transaction(['docs', 'progress', 'daily', 'review', 'sessions'], 'readwrite');
+  let docs = 0;
+  for (const doc of b.docs) {
+    if (isObj(doc) && typeof doc.id === 'string' && typeof doc.text === 'string' && typeof doc.lang === 'string') {
+      await tx.objectStore('docs').put({ ...doc, title: typeof doc.title === 'string' ? doc.title : 'Untitled', source: isObj(doc.source) ? doc.source : { kind: 'paste' } });
+      docs++;
+    }
+  }
+  for (const p of b.progress ?? []) if (isObj(p) && typeof p.docId === 'string') await tx.objectStore('progress').put(p);
   for (const s of b.daily ?? []) {
-    if (!s?.date) continue;
-    const cur = await tx.objectStore('daily').get(s.date);
-    await tx.objectStore('daily').put(cur ? { date: s.date, listenMs: Math.max(cur.listenMs, s.listenMs), speakMs: Math.max(cur.speakMs, s.speakMs), segments: Math.max(cur.segments, s.segments) } : s);
+    if (!isObj(s) || typeof s.date !== 'string') continue;
+    const cur = { ...emptyStats(s.date), ...((await tx.objectStore('daily').get(s.date)) ?? {}) };
+    for (const f of STAT_FIELDS) cur[f] = Math.max(cur[f] ?? 0, Number(s[f]) || 0);
+    await tx.objectStore('daily').put(cur);
+  }
+  let review = 0;
+  for (const r of b.review ?? []) {
+    if (isObj(r) && typeof r.key === 'string' && typeof r.due === 'string') {
+      await tx.objectStore('review').put(r);
+      review++;
+    }
+  }
+  let sessions = 0;
+  for (const s of b.sessions ?? []) {
+    if (isObj(s) && typeof s.id === 'string' && typeof s.date === 'string') {
+      await tx.objectStore('sessions').put(s);
+      sessions++;
+    }
   }
   await tx.done;
-  return { docs: b.docs.length };
+  return { docs, review, sessions };
 }
 
 export async function deleteEverything() {
   const d = await db();
-  await Promise.all([d.clear('docs'), d.clear('progress'), d.clear('recordings'), d.clear('daily')]);
+  await Promise.all(['docs', 'progress', 'recordings', 'daily', 'review', 'sessions', 'media'].map((s) => d.clear(s as 'docs')));
 }
 
 let persistAsked = false;

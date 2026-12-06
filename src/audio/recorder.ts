@@ -2,7 +2,9 @@ import type { RecorderLike } from '../core/practice';
 
 /**
  * Microphone recorder (MediaRecorder). The microphone is only opened after the
- * user explicitly enables recording; recordings stay on this device.
+ * user explicitly enables recording or presses "Record attempt", and it is
+ * released (all tracks stopped, so the browser's microphone indicator turns
+ * off) whenever practice stops running. Recordings stay on this device.
  */
 export function recordingSupported(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
@@ -25,10 +27,16 @@ export class MicRecorder implements RecorderLike {
     if (!recordingSupported()) throw new Error('Recording is not supported in this browser.');
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      // If the device is unplugged or permission is revoked, open again next time.
+      this.stream.getTracks().forEach((t) => t.addEventListener('ended', () => {
+        if (this.stream?.getTracks().every((x) => x.readyState === 'ended')) this.stream = null;
+      }));
     } catch (e) {
       const name = (e as DOMException)?.name;
       if (name === 'NotAllowedError') throw new Error('Microphone permission was denied. Allow it in your browser settings to record.');
       if (name === 'NotFoundError') throw new Error('No microphone was found.');
+      if (name === 'NotReadableError') throw new Error('The microphone is in use by another application.');
+      if (name === 'SecurityError') throw new Error('Recording needs a secure (https) connection.');
       throw new Error('The microphone could not be opened.');
     }
   }
@@ -71,12 +79,22 @@ export class MicRecorder implements RecorderLike {
     this.chunks = [];
   }
 
-  /** Release the microphone. */
+  /** Release the microphone: stop every track. Safe to call repeatedly. */
   close() {
     this.cancel();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.rec = null;
+  }
+
+  release() {
+    this.close();
+  }
+
+  /** Ask for permission (if needed) and immediately release the microphone again. */
+  async checkPermission() {
+    await this.open();
+    this.close();
   }
 }
 

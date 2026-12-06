@@ -53,8 +53,11 @@ export function parseSections(text: string, fallbackTitle = ''): Section[] {
   return sections;
 }
 
-const CLOSERS = `"'”’»)]}`;
-const OPENERS = `"'“‘«([{¿¡`;
+// Closing quotes/brackets that may follow sentence-final punctuation. “ and ‹ › are
+// included because German („…“) and some French texts close with them.
+const CLOSERS = `"'”’»“›)]}`;
+const OPENERS = `"'“‘«„‹([{¿¡`;
+const DASHES = '-–—';
 
 /**
  * Rule-based sentence splitter. Splits after . ! ? … (plus closing quotes or
@@ -73,18 +76,33 @@ export function splitSentences(paragraph: string, lang = 'en'): string[] {
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     let end = m.index + m[0].length;
-    while (end < text.length && CLOSERS.includes(text[end])) end++;
+    for (;;) {
+      if (end < text.length && CLOSERS.includes(text[end])) end++;
+      // French spacing: "Bonjour ! » Il partit." (space before the closing guillemet).
+      else if (/\s/.test(text[end] ?? '') && '»›'.includes(text[end + 1] ?? '')) end += 2;
+      else break;
+    }
     if (end >= text.length) break;
     if (!/\s/.test(text[end])) continue;
     let next = end;
     while (next < text.length && /\s/.test(text[next])) next++;
-    const nextChar = text[next] ?? '';
-    const startsNew = /[\p{Lu}\p{N}]/u.test(nextChar) || OPENERS.includes(nextChar) || nextChar === '-' || nextChar === '—';
+    let nextChar = text[next] ?? '';
+    if (DASHES.includes(nextChar)) {
+      // Dialogue dashes: "—¿Vienes? —preguntó ella." continues the sentence when the
+      // text after the dash starts in lower case (a speech tag); a new line of
+      // dialogue starts with a capital or an opening mark.
+      let k = next + 1;
+      while (k < text.length && /\s/.test(text[k])) k++;
+      nextChar = text[k] ?? '';
+    }
+    const startsNew = /[\p{Lu}\p{N}]/u.test(nextChar) || OPENERS.includes(nextChar);
     if (!startsNew) continue;
     if (m[0] === '.') {
       const before = text.slice(start, m.index);
       const token = (/([\p{L}\p{N}.\-]+)$/u.exec(before)?.[1] ?? '').toLowerCase();
       if (token && abbr.has(token)) continue;
+      // List enumerators at the start of a sentence: "1. First item. 2. Second item."
+      if (/^\d{1,3}$/.test(token) && before.trim() === token) continue;
       // Single-letter initials such as "J. R. R. Tolkien".
       if (/^\p{L}$/u.test(token)) continue;
       // German ordinals: "am 3. Oktober".

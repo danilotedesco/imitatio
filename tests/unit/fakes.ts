@@ -35,12 +35,12 @@ export class FakeClock implements Clock {
 
 /** Speaker that "speaks" for a fixed ms per character on the fake clock. */
 export class FakeSpeaker implements Speaker {
-  spoken: { text: string; lang: string; rate: number; at: number }[] = [];
+  spoken: { text: string; lang: string; rate: number; at: number; clip?: { start: number; end: number } }[] = [];
   cancels = 0;
   constructor(private clock: FakeClock, private msPerChar = 10) {}
-  async speak(text: string, opts: { lang: string; rate: number }, signal: AbortSignal) {
+  async speak(text: string, opts: { lang: string; rate: number; clip?: { start: number; end: number } }, signal: AbortSignal) {
     this.spoken.push({ text, ...opts, at: this.clock.t });
-    const ms = Math.round((text.length * this.msPerChar) / opts.rate);
+    const ms = opts.clip ? Math.round(((opts.clip.end - opts.clip.start) * 1000) / opts.rate) : Math.round((text.length * this.msPerChar) / opts.rate);
     await this.clock.sleep(ms, signal);
     return { durationMs: ms };
   }
@@ -53,6 +53,10 @@ export class FakeRecorder implements RecorderLike {
   starts = 0;
   stops = 0;
   cancels = 0;
+  releases = 0;
+  release() {
+    this.releases++;
+  }
   async start() {
     this.starts++;
   }

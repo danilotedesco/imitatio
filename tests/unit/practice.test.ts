@@ -8,7 +8,7 @@ const base: PracticeSettings = {
   level: 'sentence',
   rate: 1,
   repetitions: 1,
-  wait: { mode: 'proportional', fixedSeconds: 3, multiplier: 1.5, minSeconds: 0, maxSeconds: 60 },
+  wait: { mode: 'proportional', fixedSeconds: 3, multiplier: 1.5, prepSeconds: 0, minSeconds: 0, maxSeconds: 60 },
   gapSeconds: 0,
   shadowGapSeconds: 0,
   leadInSeconds: 0,
