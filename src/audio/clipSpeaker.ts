@@ -46,6 +46,8 @@ export class ClipSpeaker implements Speaker {
   readonly audio: HTMLAudioElement;
   private url: string;
   private unlocked = false;
+  /** Incremented whenever speak() takes over the element, so a pending unlock never pauses real playback. */
+  private generation = 0;
 
   constructor(blob: Blob) {
     this.url = URL.createObjectURL(blob);
@@ -63,14 +65,17 @@ export class ClipSpeaker implements Speaker {
     this.unlocked = true;
     const a = this.audio;
     const prev = a.muted;
+    const gen = this.generation;
     a.muted = true;
     a.play().then(
       () => {
+        // speak() may already have started a clip; leave it alone then.
+        if (gen !== this.generation) return;
         a.pause();
         a.muted = prev;
       },
       () => {
-        a.muted = prev;
+        if (gen === this.generation) a.muted = prev;
         this.unlocked = false;
       },
     );
@@ -91,6 +96,7 @@ export class ClipSpeaker implements Speaker {
     if (!clip || !(clip.end > clip.start)) throw new Error('This segment has no audio interval. Set its start and end in the audio editor.');
     const a = this.audio;
     if (signal.aborted) throw abortError();
+    this.generation++;
     a.playbackRate = Math.min(4, Math.max(0.25, opts.rate || 1));
     a.muted = false;
     await seek(a, clip.start, signal);
@@ -102,12 +108,31 @@ export class ClipSpeaker implements Speaker {
       throw new Error('This recording could not be played.');
     }
     try {
+      // Poll until the interval end. Guard against playback that stops on its
+      // own (another tab or the OS took the audio, headphones unplugged, a
+      // stalled decoder): try to resume once, then report an error instead of
+      // waiting forever.
+      let lastTime = a.currentTime;
+      let still = 0;
+      let resumed = false;
       for (;;) {
         if (signal.aborted) throw abortError();
         if (a.ended) break;
         const left = (clip.end - a.currentTime) / a.playbackRate;
         if (left <= 0.015) break;
-        await sleep(Math.min(250, left * 1000), signal);
+        if (a.paused && !resumed) {
+          resumed = true;
+          await a.play().catch(() => undefined);
+        }
+        const step = Math.min(250, left * 1000);
+        await sleep(step, signal);
+        if (a.currentTime === lastTime) {
+          still += step;
+          if (still >= 4000) throw new Error('Playback of the recording stopped. Press play to try again.');
+        } else {
+          still = 0;
+          lastTime = a.currentTime;
+        }
       }
     } finally {
       a.pause();

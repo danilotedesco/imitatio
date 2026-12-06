@@ -13,12 +13,15 @@ export async function installFakeSpeech(page: Page, msPerChar = 25) {
       { name: 'Test Voice GB', lang: 'en-GB', voiceURI: 'test-en-gb', localService: true, default: false },
       { name: 'Test Voz BR', lang: 'pt-BR', voiceURI: 'test-pt-br', localService: true, default: false },
       { name: 'Test Voce IT', lang: 'it-IT', voiceURI: 'test-it-it', localService: true, default: false },
+      { name: 'Test Online FR', lang: 'fr-FR', voiceURI: 'test-fr-online', localService: false, default: false },
     ];
     const w = window as unknown as Record<string, unknown>;
     const spoken: { text: string; lang: string; rate: number; start: number; end?: number; cancelled?: boolean }[] = [];
     w.__spoken = spoken;
     let current: { u: any; timer: number; entry: (typeof spoken)[number] } | null = null;
     const queue: any[] = [];
+    // Highest number of utterances waiting or playing at once (2+ would mean two practice loops).
+    w.__maxQueue = 0;
     const startNext = () => {
       if (current || !queue.length) return;
       const u = queue.shift();
@@ -41,6 +44,7 @@ export async function installFakeSpeech(page: Page, msPerChar = 25) {
       getVoices: () => voices,
       speak(u: any) {
         queue.push(u);
+        w.__maxQueue = Math.max(w.__maxQueue as number, queue.length + (current ? 1 : 0));
         startNext();
       },
       cancel() {
