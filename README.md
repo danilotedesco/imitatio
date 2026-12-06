@@ -6,23 +6,45 @@ Imitatio turns your own texts into listening, repetition and shadowing practice.
 
 It is a **local-first, installable web app**: it starts instantly, works offline, and keeps your documents and recordings on your device. There is no server, no account and no cost.
 
-> Version 0.1.0 (MVP). The original Imitatio (v1) is preserved at tag `v1-original` and in [`legacy/`](legacy/).
+> Version 0.2.0. The original Imitatio (v1) is preserved at tag `v1-original` and in [`legacy/`](legacy/).
 
 ## What it does
 
-- **Your material:** paste text, or import PDF, Word (.docx), EPUB, Markdown, TXT, or CSV prompt/response lists (the v1 flashcard format). Review and edit the text before saving; optionally remove page numbers, running headers, citation markers and the reference list.
+- **Your material:** paste text, or import PDF, Word (.docx), EPUB, Markdown, TXT, or CSV prompt/response lists (the v1 flashcard format). You can also import a **recording of a real speaker** (MP3, M4A, WAV and others) and split it into segments by hand. Review and edit the text before saving; optionally remove page numbers, running headers, citation markers and the reference list.
 - **Units:** practise by phrase, sentence or paragraph. Chapters come from headings, DOCX and EPUB.
 - **Languages and accents:** English (US, UK), French, Italian, Spanish (Spain, Latin America), Portuguese (Brazil, Portugal), German, and Latin (Italian-voice approximation, clearly labelled). Choose and preview any voice installed on your device.
 - **Modes:**
   - *Listen*: continuous reading with the current sentence highlighted.
   - *Repeat*: hear a sentence, then repeat it during a pause with a visible countdown.
   - *Shadow*: speak along with the voice, with a get-ready countdown.
-- **Timing you control:** fixed pause, adaptive pause (measured audio length × multiplier, with minimum and maximum), or manual; repetitions; automatic or manual progression; speed 0.5×–1.5×; optional tone when it is your turn.
-- **Recording (optional):** record yourself during your turn or while shadowing, then play the original, your recording, or both. Recordings stay on the device and can be deleted.
-- **Progress:** position and practised sentences are saved per document; daily goal, 14-day chart, listening and speaking-practice time, history. No invented pronunciation scores.
-- **Comfort:** light, dark and sepia themes, text size and line spacing, immersion (hide text), keyboard shortcuts (Space, ←, →, R, Enter), phone and desktop layouts.
+  - *Guided*: an optional step-by-step routine over one passage (listen, read along, repeat, shadow slower and then more naturally, record yourself, listen back, mark what is difficult). Every step can be skipped, reordered or adjusted.
+- **Timing you control:** fixed pause, adaptive pause (measured audio length × multiplier + preparation time, within a minimum and maximum), or manual; **+5 s** during your turn; repetitions; automatic or manual progression; speed 0.5×–1.5×; optional tone when it is your turn.
+- **Recording (optional):** record yourself during your turn or while shadowing, or record an attempt for any segment, then play the model, your recording, or both. The microphone is released when you pause. Recordings stay on the device and can be deleted.
+- **Review:** mark segments as *Needs practice*, *Getting comfortable* or *Comfortable*; they come back on later days (after 1, 3, 7, 14 or 30 days). These are your own judgements, not scores.
+- **Progress:** position and practised sentences are saved per document; sessions, daily goal, 14-day chart. Measured values (listening time, plays, recorded time) are shown separately from estimates (time you had to speak). Optional short reflection after a session. No pronunciation scores, no streaks.
+- **Activity export (optional):** CSV or JSON of your sessions and settings, without any text or audio, for your records or a study you choose to join ([data dictionary](docs/DATA_DICTIONARY.md)).
+- **Comfort:** light, dark and sepia themes, text size and line spacing, immersion (hide text), keyboard shortcuts (Space, ←, →, R, Enter, + for more time), skip link and screen-reader announcements, phone and desktop layouts.
 
 See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limits (for example: no MP3 download yet, and iOS stops speech when the screen locks).
+
+## Scientific and pedagogical foundations
+
+Imitatio is a research-informed language-learning application. It draws on findings from second language acquisition, pronunciation instruction, computer-assisted language learning and computer-assisted pronunciation training.
+
+Its approach combines active listening, imitation, repetition, shadowing and self-monitoring to support pronunciation and speaking practice. You work with your own materials, control your pace, and can build a regular speaking habit.
+
+Several of these methods have support in the research literature. For example:
+- shadowing and repetition practice have been linked to more comprehensible and fluent speech in small studies (Foote & McDonough, 2017; Shao, Saito & Tierney, 2023);
+- pronunciation instruction is generally effective (Lee, Jang & Plonsky, 2015);
+- spreading practice over time helps second-language learning (Kim & Webb, 2022).
+
+Most studies are small, use read-aloud tasks, and none tested Imitatio. **The educational effectiveness of Imitatio as an integrated application has not yet been established.** The aim is to be easily understood and confident, not to lose an accent.
+
+- In the app: *Settings → Learning methods and scientific foundations*.
+- Details, evidence matrix and limitations: [docs/SCIENTIFIC_FOUNDATIONS.md](docs/SCIENTIFIC_FOUNDATIONS.md).
+- References with DOIs: [docs/REFERENCES.bib](docs/REFERENCES.bib).
+- How the practice is designed: [docs/PEDAGOGICAL_DESIGN.md](docs/PEDAGOGICAL_DESIGN.md).
+- How it could be evaluated: [docs/VALIDATION_PLAN.md](docs/VALIDATION_PLAN.md).
 
 ## Using it
 
@@ -83,14 +105,21 @@ Deployment makes the app public; it is not done without the owner's approval (se
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Limitations and unimplemented features |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
 | [docs/ASSESSMENT.md](docs/ASSESSMENT.md) | Assessment of the original app and materials |
+| [docs/SCIENTIFIC_FOUNDATIONS.md](docs/SCIENTIFIC_FOUNDATIONS.md) | Research basis, evidence matrix, limitations |
+| [docs/REFERENCES.bib](docs/REFERENCES.bib) | Verified bibliography |
+| [docs/PEDAGOGICAL_DESIGN.md](docs/PEDAGOGICAL_DESIGN.md) | Practice modes, guided routine, timing and review logic |
+| [docs/VALIDATION_PLAN.md](docs/VALIDATION_PLAN.md) | Technical, expert, usability and effectiveness validation plan |
+| [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) | Validation actually completed so far |
+| [docs/MANUAL_TEST_CHECKLIST.md](docs/MANUAL_TEST_CHECKLIST.md) | Step-by-step checks for real devices, voices and microphones |
+| [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Variables in the activity export |
 
 ## Project structure
 
 ```
 src/core      segmentation, clean-up, timing, practice sequencer (pure, tested)
 src/extract   PDF, DOCX, EPUB, Markdown, TXT, CSV → text
-src/audio     device voices, microphone, cue tone
-src/storage   IndexedDB library, progress, recordings, statistics, backup
+src/audio     device voices, imported-audio playback, microphone, cue tone
+src/storage   IndexedDB library, progress, recordings, review queue, sessions, imported audio, backup
 src/ui        screens and components
 tests/        unit and end-to-end tests, fixtures
 legacy/       original Imitatio v1
@@ -98,7 +127,7 @@ legacy/       original Imitatio v1
 
 ## Privacy
 
-Imitatio has no server, analytics, cookies or accounts. Files are read in your browser. The microphone is used only when you turn on recording. Some browser voices labelled "online" are provided by your browser vendor over the internet; device voices work offline.
+Imitatio has no server, analytics, cookies or accounts. Files are read in your browser and nothing is uploaded by Imitatio. The microphone is used only when you turn on recording or press Record, and is released when you pause. Voices the browser reports as "online" are speech services of your browser or system vendor: the text being read is sent to them, and Imitatio cannot control what they do with it. Choose a local voice for private material. Exports and backups happen only when you ask for them.
 
 ## License
 

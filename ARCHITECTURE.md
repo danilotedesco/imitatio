@@ -20,7 +20,7 @@ Imitatio v2 is a **local-first Progressive Web App**: static files, no backend s
 
 ## 2. Speech engines
 
-The practice engine talks to a small `Speaker` interface (`speak(text, {lang, rate}, signal) → {durationMs}`), so engines are interchangeable.
+The practice engine talks to a small `Speaker` interface (`speak(text, {lang, rate, clip?}, signal) → {durationMs}`), so engines are interchangeable. Two implementations exist: `WebSpeechSpeaker` (device voices) and `ClipSpeaker` (`src/audio/clipSpeaker.ts`), which plays a time interval of an imported human recording through one `<audio>` element (gesture unlock for iOS; playback that stops on its own is resumed once and otherwise reported).
 
 | Engine | Quality | Offline | Cost / licence | Languages | Status |
 |---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Generated audio from a local neural engine (Piper/Kokoro) is what unlocks MP3/WA
 1. The engine plays a segment and measures its real duration from the speech engine's **start** and **end** events (not an estimate).
 2. The practice window is computed from that measurement (`src/core/timing.ts`):
    - fixed: *N* seconds;
-   - adaptive: `duration × multiplier`, clamped to [min, max];
+   - adaptive: `duration × multiplier + preparation`, clamped to [min, max] (a design choice; see docs/PEDAGOGICAL_DESIGN.md §4);
    - manual: wait for Continue / Enter.
 3. Countdowns use `performance.now()`; the on-screen ring is drawn from the same start time, so it never drifts from the real timer.
 4. Pausing during a countdown keeps the remaining time. Pausing during playback restarts that playback on resume, because speech engines cannot reliably resume mid-utterance (Chrome and Android `pause()` are unreliable).
@@ -46,34 +46,51 @@ Generated audio from a local neural engine (Piper/Kokoro) is what unlocks MP3/WA
 
 The sequencer (`src/core/practice.ts`) turns each segment into an explicit list of steps (`prompt → lead-in → play → wait → gap → await-next`), which is pure, unit-tested, and makes pause/resume/skip/repeat predictable.
 
+Robustness rules (v0.2):
+- every run has an id and an `AbortController`; continuations from an older run are ignored, and starting a run aborts the previous one, so there are never two playbacks at once;
+- a timed step can be extended (`extend(ms)`, the "+5 s" button) or ended (`continue()`), including while paused;
+- changing settings while paused rebuilds the step plan from the start of the current segment;
+- the recorder is released (microphone off) whenever the engine pauses, stops or finishes.
+
+Guided practice (`src/core/guided.ts`) derives ordinary engine settings for each step of a routine, so it adds no second engine. Review sessions feed the engine only the due segments.
+
 ## 4. Code layout
 
 ```
 src/
-  core/           Pure logic (no DOM): types, languages, segmentation, clean-up, timing, practice sequencer
+  core/           Pure logic (no DOM): types, languages, segmentation, clean-up, timing, practice sequencer,
+                  guided routine, review scheduling, session tracking, audio clips, activity export
   extract/        File → text: TXT, Markdown, CSV pairs, DOCX (mammoth), EPUB (fflate + DOMParser), PDF (pdf.js)
-  audio/          Web Speech speaker, microphone recorder, cue tone, blob playback
+  audio/          Web Speech speaker, imported-audio (clip) speaker, microphone recorder, cue tone, blob playback
   storage/        IndexedDB (idb): documents, progress, recordings, daily statistics, backup/restore
   ui/             React screens and components
   settings.ts     User preferences (localStorage)
+  pwa.ts          Service-worker registration with an update prompt (no automatic reload during practice)
   router.ts       Hash router (works on any static host and offline)
 tests/unit/       Vitest: segmentation, clean-up, timing, sequencer, extraction (real PDF/DOCX/EPUB/CSV)
 tests/e2e/        Playwright: full flows in Chrome, desktop and mobile layouts, offline
 legacy/           The original v1 application, unchanged
 ```
 
-## 5. Data model (IndexedDB `imitatio`, version 1)
+## 5. Data model (IndexedDB `imitatio`, version 2)
 
 | Store | Key | Content |
 |---|---|---|
-| `docs` | id | title, text, language, prompt language, source kind/file name, timestamps |
+| `docs` | id | title, text, language, prompt language, source kind/file name, timestamps; for audio documents also `clips` (start/end/optional transcript) and `media` (MIME, size, duration) |
 | `progress` | docId | unit level, current index, practised segment ids, mode |
 | `recordings` | `docId:segmentId` | latest take (Blob), MIME type, duration |
-| `daily` | `YYYY-MM-DD` | listening ms, speaking-practice ms, segments |
+| `daily` | `YYYY-MM-DD` | listening ms, speaking-practice ms (estimate), segments; from v2 also plays, recorded ms, review ratings |
+| `review` *(v2)* | `docId:segmentId` | marked segment: text, language, learner label, ladder step, due date, last rated, days rated |
+| `sessions` *(v2)* | id | one practice session: modes, measured times, counts, settings, app version, optional reflection |
+| `media` *(v2)* | docId | imported audio file (Blob) |
+
+**Migration.** The upgrade runs by `oldVersion` and only *adds* stores, so v1 data is kept unchanged (unit test with fake IndexedDB). An open older tab is asked to close its connection (`blocking`) so the upgrade is not stuck. Deleting a document also deletes its recordings, progress, review items and media.
 
 Document text is plain text with two conventions: lines starting with `# ` are chapter titles, and a paragraph `target || prompt` is a prompt/response pair (from CSV). Segment ids are hashes of their text, so progress survives re-segmentation and small edits elsewhere.
 
-Settings live in `localStorage` (`imitatio.settings.v1`). Backups export documents, progress and statistics as JSON (recordings are excluded to keep files small).
+Settings live in `localStorage` (`imitatio.settings.v1`; new fields are filled with defaults on load). Backups (format version 2) export documents, progress, statistics, review items and sessions as JSON; recordings and imported audio are excluded to keep files small. Version-1 backups can still be imported; restoring merges and never lowers counters.
+
+The activity export (`src/core/researchExport.ts`) is a separate, text-free CSV/JSON file described in docs/DATA_DICTIONARY.md.
 
 ## 6. Dependencies (runtime)
 
@@ -91,10 +108,14 @@ Heavy libraries (pdf.js, mammoth, papaparse) are loaded only when a file of that
 ## 7. Privacy and security
 
 - No server, analytics, cookies or accounts. Files are read in the browser and never uploaded.
-- The microphone opens only when the user turns on recording; recordings stay in IndexedDB and can be deleted per segment or all at once.
-- Online browser voices (e.g. Edge "Natural", Chrome "Google …") send text to the browser vendor; the voice picker labels them "online".
+- The microphone opens only when the user turns on recording or presses Record, and is released on pause, stop and finish; recordings stay in IndexedDB and can be deleted per segment or all at once.
+- Imported text is rendered as text (React escaping); no imported HTML is inserted into the page. CSV exports guard against spreadsheet formula injection.
+- Voices the browser reports with `localService: false` are remote: the text is sent to the browser or system vendor. The voice picker and Settings label them "online"; Imitatio cannot verify what a vendor does with the text, and makes no unconditional offline or privacy claim for them.
+- The service worker uses an update prompt rather than automatic activation, so a new version never reloads the page during practice.
 - The app asks the browser for persistent storage to reduce eviction (important on Safari); backups are offered because browsers may still clear site data.
 
 ## 8. Deployment
 
 Any static host works (GitHub Pages, Netlify, Cloudflare Pages, or a local folder served over HTTPS). See README.md. Nothing is deployed without approval.
+
+GitHub Pages: the workflow builds with `BASE_PATH=/<repo>/`. With `/imitatio/` the service worker is served at `/imitatio/sw.js` with scope `/imitatio/`, and the app loads offline under that path (checked locally with `vite preview --base /imitatio/`).

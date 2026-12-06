@@ -50,6 +50,16 @@ Reply with the decision ID and letter, e.g. "D1 A, D2 A, D3 B".
 
 ---
 
+### D6 — Merging and publishing the research-informed version (Pending)
+**Question:** What should happen to branch `research-informed` (v0.2.0, local only, not pushed)?
+- **A. Push the branch to GitHub for review; merge into `v2`/`main` and deploy to GitHub Pages only after your device testing.** + Keeps a backup and lets you review the diff; the public site is unchanged until you decide. − Public branch visible on GitHub.
+- **B. Push, merge and deploy now.** + Learners get v0.2 immediately. − No physical-device testing yet; the IndexedDB upgrade to version 2 is one-way for existing users (data is preserved, but a v0.1 build cannot open a v2 database afterwards).
+- **C. Keep local until expert review and a usability pilot.** + Most cautious. − No off-machine backup.
+
+**Recommendation: A.** Nothing has been pushed or deployed.
+
+---
+
 ## Adopted decisions (routine)
 
 | ID | Decision | Reason |
@@ -68,6 +78,20 @@ Reply with the decision ID and letter, e.g. "D1 A, D2 A, D3 B".
 | A12 | CSV import keeps v1's prompt/response format; the user chooses which column to practise | Preserve useful v1 functionality |
 | A13 | Text over ≈ 220 characters is spoken in chunks | Chrome stops long utterances after ~15 s |
 | A14 | A small set of sample texts written for Imitatio (plus Caesar, public domain) | Lets a new user try the flow; saved as ordinary editable documents titled "Sample" |
+| A15 | Repeat pause = `clamp(audio × multiplier + preparation, min, max)`, defaults 1.5 / 0.5 s / 1.5 s / 20 s | No research establishes an optimal repetition pause; the formula is a transparent design choice the learner can change, extend (+5 s) or replace with manual mode (docs/PEDAGOGICAL_DESIGN.md §4) |
+| A16 | Spaced review on calendar dates with intervals 1/3/7/14/30 days and three learner labels | Spacing is supported for L2 learning (Kim & Webb 2022), but no schedule is validated for pronunciation; a simple, explainable ladder; equal vs expanding schedules performed similarly, so no superiority is claimed |
+| A17 | Guided routine presets (Beginner/Intermediate/Advanced/Custom) are labelled as starting points, not CEFR levels | Avoids implying a level assessment |
+| A18 | No pronunciation scores, streaks, points or badges; labels and reflections are the learner's own judgements | Unvalidated scores could mislead; gamification is not a project goal |
+| A19 | Progress separates measured values, estimates and self-reports | Speaking-opportunity time is not proof of speaking |
+| A20 | Microphone released whenever practice pauses or stops | Privacy; the OS indicator should reflect real use |
+| A21 | Service worker update by prompt instead of automatic reload | An automatic reload could interrupt practice |
+| A22 | Same-language voices with another regional accent are offered and labelled; another language is never substituted silently | Better than "no voice" while staying honest |
+| A23 | Human audio import with manual segmentation only; imported audio and recordings are not in backups | No automatic transcription/alignment (Phase 3, unvalidated); keeps backups small; documented in KNOWN_ISSUES |
+| A24 | Optional reflection (1–5 self-report) is off by default and never used for scheduling | Respect for the learner's time; self-report is not a validated measure |
+| A25 | Activity export is user-initiated and contains no text, audio, titles or voice names | Research-friendly without telemetry (docs/DATA_DICTIONARY.md) |
+| A26 | `npm audit fix --force` not applied | It would downgrade vite-plugin-pwa to 1.1.0 (breaking); the 4 moderate findings are in build-time dependencies only |
+| A27 | Test coverage tooling not added | Avoids a new dependency without approval; can be added with `@vitest/coverage-v8@5.1.2` |
+| A28 | Pronunciation analysis, alignment, pitch/rhythm visualisation and automatic feedback (Priority 3) not implemented | Require validated methods; documented in ROADMAP Phase 3 |
 
 ## Human approvals log
 

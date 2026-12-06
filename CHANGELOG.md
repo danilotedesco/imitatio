@@ -2,6 +2,40 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-12-06 — Research-informed practice
+
+### Added
+- **Guided practice:** an optional eight-step routine over a paragraph or section (listen, read along, repeat, shadow slower, shadow, record yourself, listen back, mark). Beginner, Intermediate, Advanced and Custom presets are starting points, not levels; each step can be skipped, reordered or adjusted.
+- **Review:** mark segments as *Needs practice*, *Getting comfortable* or *Comfortable*; marked segments return after 1, 3, 7, 14 or 30 days. Review screen with filters, "Review today", "Postpone a day" and removal; review sessions play only due segments.
+- **Authentic audio:** import a recording (MP3, M4A, WAV and others the browser supports), split it by hand, add optional transcripts, and practise it in every mode.
+- **Recording:** record an attempt for any segment; compare *Model*, *Mine* or *Both*.
+- **More time:** "+5 s" button and `+` key during your turn; *Continue* also works while paused; preparation time in the adaptive pause (`audio × multiplier + preparation`, within min/max).
+- **Progress:** practice sessions with active time (pauses excluded); measured values shown separately from estimates; optional short reflection after a session (off by default).
+- **Activity export:** CSV/JSON of sessions, daily totals and review items, without texts, titles or audio (docs/DATA_DICTIONARY.md).
+- **About → Learning methods and scientific foundations**, with verified references and stated limitations; a short introduction card on Home.
+- Voices of the same language with another regional accent are offered and labelled; online voices are explained.
+- Update prompt when a new version is available.
+- Accessibility: skip link, one screen-reader announcement per turn, accessible names for icon buttons.
+- Documentation: scientific foundations and evidence matrix, references (BibTeX), pedagogical design, validation plan and report, manual test checklist, data dictionary.
+- Tests: 147 unit tests (from 54) and 35 end-to-end tests (from 20).
+
+### Changed
+- Browser database upgraded to version 2 (review, sessions and media stores). Existing data is kept. Backups use format 2 and include review items and sessions; format-1 backups still import.
+- The microphone is released whenever practice pauses or stops.
+- The service worker no longer reloads the page automatically on update.
+- Sepia theme: muted text darkened to meet WCAG AA contrast.
+- Progress chart uses calendar dates (correct across daylight-saving changes).
+
+### Fixed
+- *Continue* while paused in a manual pause did nothing.
+- Changing settings while paused could skip segments.
+- A manual turn left open could add unlimited "speaking" time.
+- Abort listeners leaked during long sessions.
+- Screen readers announced every second of the countdown.
+- Sentence splitting: Spanish dialogue dashes, German closing quotes, numbered lists; clean-up no longer joins genuine hyphenated compounds or removes meaningful standalone numbers.
+- Imported-audio playback could hang after the first tap (iOS unlock race).
+- Review filters overflowed on phones.
+
 ## [0.1.0] — 2026-12-06 — Imitatio v2 MVP
 
 A complete rewrite as a local-first, installable web app. No server.
