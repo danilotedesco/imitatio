@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 export interface Route {
-  name: 'home' | 'library' | 'import' | 'doc' | 'practice' | 'progress' | 'settings' | 'notfound';
+  name: 'home' | 'library' | 'import' | 'doc' | 'audio' | 'practice' | 'review' | 'progress' | 'settings' | 'about' | 'notfound';
   id?: string;
   query: URLSearchParams;
 }
@@ -22,6 +22,12 @@ export function parseHash(hash: string): Route {
       return { name: 'doc', id: parts[1], query };
     case 'practice':
       return { name: 'practice', id: parts[1], query };
+    case 'audio':
+      return { name: 'audio', id: parts[1], query };
+    case 'review':
+      return { name: 'review', query };
+    case 'about':
+      return { name: 'about', query };
     case 'progress':
       return { name: 'progress', query };
     case 'settings':

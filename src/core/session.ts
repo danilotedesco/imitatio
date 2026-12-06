@@ -98,6 +98,14 @@ export class SessionTracker {
     this.rec.reviewsRated += 1;
   }
 
+  setGuided(preset: string | undefined) {
+    if (preset) this.rec.guided = preset;
+  }
+
+  get id() {
+    return this.rec.id;
+  }
+
   get activeMs() {
     return this.rec.activeMs + (this.runningSince !== null ? this.now() - this.runningSince : 0);
   }

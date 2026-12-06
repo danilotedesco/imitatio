@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { PracticeSettings } from './core/types';
+import { DEFAULT_GUIDED, normalisePlan, type GuidedPlan } from './core/guided';
 
 export type Theme = 'system' | 'light' | 'dark' | 'sepia';
 
@@ -15,6 +16,14 @@ export interface AppSettings {
   dailyGoalMin: number;
   /** Last opened document, for "Continue". */
   lastDocId: string | null;
+  /** Guided routine configuration. */
+  guided: GuidedPlan;
+  /** Offer a short optional reflection when a session ends. Off by default. */
+  askReflection: boolean;
+  /** Pause Repeat/Shadow practice automatically when the app goes to the background. */
+  autoPauseHidden: boolean;
+  /** The short introduction on Home was dismissed. */
+  introSeen: boolean;
 }
 
 export const DEFAULT_PRACTICE: PracticeSettings = {
@@ -42,6 +51,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   practice: DEFAULT_PRACTICE,
   dailyGoalMin: 15,
   lastDocId: null,
+  guided: DEFAULT_GUIDED,
+  askReflection: false,
+  autoPauseHidden: true,
+  introSeen: false,
 };
 
 const KEY = 'imitatio.settings.v1';
@@ -58,6 +71,7 @@ function load(): AppSettings {
       ...parsed,
       practice: { ...DEFAULT_PRACTICE, ...parsed.practice, wait: { ...DEFAULT_PRACTICE.wait, ...parsed.practice?.wait } },
       voices: { ...parsed.voices },
+      guided: normalisePlan(parsed.guided),
     };
   } catch {
     return DEFAULT_SETTINGS;

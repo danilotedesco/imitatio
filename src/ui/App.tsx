@@ -9,13 +9,18 @@ import { DocEditor } from './screens/DocEditor';
 import { Practice } from './screens/Practice';
 import { Progress } from './screens/Progress';
 import { SettingsScreen } from './screens/Settings';
+import { Review } from './screens/Review';
+import { About } from './screens/About';
+import { AudioEditor } from './screens/AudioEditor';
+import { applyUpdate, dismissUpdate, useUpdateState } from '../pwa';
 
 const NAV: { to: string; label: string; icon: string; match: Route['name'][] }[] = [
   { to: '#/', label: 'Home', icon: 'home', match: ['home'] },
-  { to: '#/library', label: 'My Library', icon: 'library', match: ['library', 'import', 'doc'] },
+  { to: '#/library', label: 'My Library', icon: 'library', match: ['library', 'import', 'doc', 'audio'] },
   { to: '#/practice', label: 'Practice', icon: 'practice', match: ['practice'] },
+  { to: '#/review', label: 'Review', icon: 'review', match: ['review'] },
   { to: '#/progress', label: 'Progress', icon: 'progress', match: ['progress'] },
-  { to: '#/settings', label: 'Settings', icon: 'settings', match: ['settings'] },
+  { to: '#/settings', label: 'Settings', icon: 'settings', match: ['settings', 'about'] },
 ];
 
 function useTheme() {
@@ -41,6 +46,8 @@ export function App() {
   useTheme();
   const route = useRoute();
 
+  const update = useUpdateState();
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.name, route.id]);
@@ -59,8 +66,19 @@ export function App() {
     case 'doc':
       screen = <DocEditor id={route.id ?? ''} />;
       break;
-    case 'practice':
-      screen = <Practice key={route.id ?? 'last'} id={route.id} />;
+    case 'audio':
+      screen = <AudioEditor id={route.id ?? ''} />;
+      break;
+    case 'practice': {
+      const review = route.query.get('review') === '1';
+      screen = <Practice key={`${route.id ?? 'last'}:${review}`} id={route.id} review={review} />;
+      break;
+    }
+    case 'review':
+      screen = <Review />;
+      break;
+    case 'about':
+      screen = <About />;
       break;
     case 'progress':
       screen = <Progress />;
@@ -79,6 +97,12 @@ export function App() {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main" onClick={(e) => {
+        e.preventDefault();
+        document.getElementById('main')?.focus();
+      }}>
+        Skip to content
+      </a>
       <aside className="sidebar">
         <a className="brand" href="#/" aria-label="Imitatio home">
           <Logo />
@@ -96,7 +120,20 @@ export function App() {
           ))}
         </nav>
       </aside>
-      <main className="main" id="main">
+      <main className="main" id="main" tabIndex={-1}>
+        {update === 'update' && (
+          <div className="notice update-banner row between" role="status">
+            <span>A new version of Imitatio is ready. Reload when you are not in the middle of practice.</span>
+            <span className="row">
+              <button className="primary small" onClick={applyUpdate}>
+                Reload
+              </button>
+              <button className="ghost small" onClick={dismissUpdate}>
+                Later
+              </button>
+            </span>
+          </div>
+        )}
         {screen}
       </main>
     </div>

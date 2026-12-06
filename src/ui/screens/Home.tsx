@@ -1,8 +1,9 @@
-import { getDoc, listDocs, listProgress, listStats, localDate, newId, saveDoc } from '../../storage/db';
+import { getDoc, listDocs, listProgress, listReview, listStats, localDate, newId, saveDoc } from '../../storage/db';
+import { isDue } from '../../core/review';
 import { findLanguage } from '../../core/languages';
 import { navigate } from '../../router';
 import { SAMPLES } from '../../samples';
-import { useSettings } from '../../settings';
+import { updateSettings, useSettings } from '../../settings';
 import { Icon, Logo } from '../components/Icon';
 import { formatDuration, LanguageSelect, ProgressBar, timeAgo, useAsync } from '../components/common';
 import { docCompletion } from '../docStats';
@@ -11,9 +12,10 @@ import { useState } from 'react';
 export function Home() {
   const settings = useSettings();
   const { data, loading } = useAsync(async () => {
-    const [docs, progress, stats] = await Promise.all([listDocs(), listProgress(), listStats()]);
+    const [docs, progress, stats, review] = await Promise.all([listDocs(), listProgress(), listStats(), listReview()]);
     const last = settings.lastDocId ? await getDoc(settings.lastDocId) : docs[0];
-    return { docs, progress, today: stats.find((s) => s.date === localDate()), last: last ?? docs[0] };
+    const today = localDate();
+    return { docs, progress, today: stats.find((s) => s.date === today), last: last ?? docs[0], due: review.filter((r) => isDue(r, today)).length };
   }, [settings.lastDocId]);
   const [sampleLang, setSampleLang] = useState(settings.defaultLang);
 
@@ -25,7 +27,7 @@ export function Home() {
   }
 
   if (loading || !data) return <div className="page" aria-busy="true" />;
-  const { docs, progress, today, last } = data;
+  const { docs, progress, today, last, due } = data;
   const todayMs = (today?.listenMs ?? 0) + (today?.speakMs ?? 0);
   const goalMs = settings.dailyGoalMin * 60000;
   const lastProgress = last ? progress.find((p) => p.docId === last.id) : undefined;
@@ -40,6 +42,34 @@ export function Home() {
         <h1 className="serif" style={{ fontWeight: 500, fontSize: '2rem' }}>Listen. Imitate. Improve.</h1>
         <p className="muted">Turn your own texts into listening and speaking practice.</p>
       </header>
+
+      {!settings.introSeen && (
+        <section className="card stack intro" aria-labelledby="intro-h">
+          <div className="row between">
+            <h2 id="intro-h">How Imitatio works</h2>
+            <button className="ghost small" onClick={() => updateSettings({ introSeen: true })}>
+              Got it
+            </button>
+          </div>
+          <ul className="small" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
+            <li><strong>Listen</strong> to a text read aloud while following it.</li>
+            <li><strong>Repeat</strong>: hear a sentence, then say it during the pause.</li>
+            <li><strong>Shadow</strong>: speak along with the voice, a little behind it.</li>
+            <li><strong>Guided</strong>: a step-by-step routine through one passage.</li>
+            <li>Record yourself if you like, mark difficult sentences, and review them on later days.</li>
+          </ul>
+          <p className="small muted">Everything stays on this device. Imitatio gives you practice and time to speak; it does not grade your pronunciation. <a href="#/about">Learn more</a></p>
+        </section>
+      )}
+
+      {due > 0 && (
+        <a className="card row between due-card" href="#/review">
+          <span>
+            <strong>{due}</strong> marked segment{due === 1 ? '' : 's'} due for review today
+          </span>
+          <span className="btn">Review</span>
+        </a>
+      )}
 
       {last ? (
         <section className="card stack" aria-labelledby="continue-h">

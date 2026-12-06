@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES } from '../../core/languages';
 import { countRecordings, deleteAllRecordings, deleteEverything, exportBackup, importBackup } from '../../storage/db';
 import { recordingSupported } from '../../audio/recorder';
-import { speechSupported } from '../../audio/webSpeech';
+import { speechSupported, voiceMatch } from '../../audio/webSpeech';
 import { DEFAULT_PRACTICE, resetSettings, updatePractice, updateSettings, useSettings, type Theme } from '../../settings';
 import { LanguageSelect, useAsync, useVoices, VoiceSelect } from '../components/common';
 import { PracticeSettingsPanel } from '../components/PracticeSettingsPanel';
@@ -36,26 +36,29 @@ export function SettingsScreen() {
   }, []);
 
   async function doExport() {
-    const data = await exportBackup();
+    const data = await exportBackup(__APP_VERSION__);
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `imitatio-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    setMsg({ kind: 'ok', text: `Exported ${data.docs.length} documents with progress and statistics.` });
+    setMsg({ kind: 'ok', text: `Exported ${data.docs.length} documents with progress, statistics, marked segments and session history.` });
   }
 
   async function doImport(f: File) {
     try {
       const r = await importBackup(JSON.parse(await f.text()));
-      setMsg({ kind: 'ok', text: `Restored ${r.docs} documents.` });
+      setMsg({ kind: 'ok', text: `Restored ${r.docs} documents, ${r.review} marked segments and ${r.sessions} sessions.` });
     } catch (e) {
       setMsg({ kind: 'error', text: e instanceof SyntaxError ? 'This file is not valid JSON.' : (e as Error).message });
     }
   }
 
-  const installed = LANGUAGES.map((l) => ({ l, has: voices.some((v) => l.voiceLangs.some((w) => v.lang.replace('_', '-').toLowerCase().startsWith(w.toLowerCase()))) }));
+  const installed = LANGUAGES.map((l) => {
+    const m = voices.map((v) => voiceMatch(l.tag, v));
+    return { l, has: m.includes('exact') || m.includes('approx'), accentOnly: !m.includes('exact') && !m.includes('approx') && m.includes('accent'), online: voices.filter((v, i) => m[i] && m[i] !== 'accent').every((v) => !v.localService) };
+  });
 
   return (
     <div className="page fade-in">
@@ -93,7 +96,7 @@ export function SettingsScreen() {
       <section className="card stack" aria-labelledby="voices-h">
         <h2 id="voices-h">Voices</h2>
         <p className="small muted">
-          Imitatio uses the voices installed on this device: free, private and available offline for most system voices. Quality depends on your device; “Enhanced”, “Premium”, “Natural” and “Neural” voices sound best.
+          Imitatio uses the speech voices provided by your browser and operating system. Voices the browser reports as local run on this device and work offline. Voices marked “online” are services of the browser or system vendor: the text being read is sent to them and they need a connection. Imitatio cannot check what a vendor’s voice does with text, so choose a local voice for private material. Quality varies; “Enhanced”, “Premium”, “Natural” and “Neural” voices usually sound best.
         </p>
         {!speechSupported() && <p className="notice error">This browser does not support speech synthesis.</p>}
         <LanguageSelect value={s.defaultLang} onChange={(v) => updateSettings({ defaultLang: v })} label="Default language for new texts" />
@@ -102,9 +105,9 @@ export function SettingsScreen() {
           <details>
             <summary className="small">Installed voices by language ({voices.length} total)</summary>
             <ul className="small" style={{ lineHeight: 1.9 }}>
-              {installed.map(({ l, has }) => (
+              {installed.map(({ l, has, accentOnly, online }) => (
                 <li key={l.tag}>
-                  {l.label}: {has ? 'available' : <span style={{ color: 'var(--danger)' }}>no voice installed</span>}
+                  {l.label}: {has ? (online ? 'online voices only' : 'available') : accentOnly ? 'only a different regional accent' : <span style={{ color: 'var(--danger)' }}>no voice installed</span>}
                   {l.note ? <span className="muted"> ({l.note})</span> : null}
                 </li>
               ))}
@@ -146,6 +149,13 @@ export function SettingsScreen() {
           ))}
         </div>
         <PracticeSettingsPanel s={s.practice} />
+        <hr className="divider" />
+        <label className="inline">
+          <input type="checkbox" checked={s.autoPauseHidden} onChange={(e) => updateSettings({ autoPauseHidden: e.target.checked })} /> Pause Repeat and Shadow practice when Imitatio goes to the background
+        </label>
+        <label className="inline">
+          <input type="checkbox" checked={s.askReflection} onChange={(e) => updateSettings({ askReflection: e.target.checked })} /> After a session, ask how it felt (optional, four quick questions)
+        </label>
       </section>
 
       <section className="card stack" aria-labelledby="mic-h">
@@ -190,11 +200,11 @@ export function SettingsScreen() {
             }}
           />
         </div>
-        <p className="small muted">Backups include texts, progress and statistics; recordings are not included.</p>
+        <p className="small muted">Backups include texts, progress, statistics, marked segments and session history. Recordings and imported audio files are not included.</p>
         <hr className="divider" />
         {confirmWipe ? (
           <div className="row">
-            <span className="small">This deletes all documents, progress, statistics and recordings on this device.</span>
+            <span className="small">This deletes all documents, audio files, recordings, progress, marked segments, statistics and session history on this device.</span>
             <button
               className="danger"
               onClick={async () => {
@@ -218,11 +228,12 @@ export function SettingsScreen() {
         )}
       </section>
 
-      <section className="card flat stack small muted">
-        <span>
-          Imitatio {__APP_VERSION__} · Listen. Imitate. Improve.
+      <section className="card stack" aria-labelledby="about-h">
+        <h2 id="about-h">About</h2>
+        <a href="#/about">Learning methods and scientific foundations</a>
+        <span className="small muted">
+          Imitatio {__APP_VERSION__}. Keyboard: Space play/pause · ← → previous/next · R repeat · + more time · Enter continue.
         </span>
-        <span>Keyboard: Space play/pause · ← → previous/next · R repeat · Enter continue.</span>
       </section>
     </div>
   );

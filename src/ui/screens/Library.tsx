@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { ProgressBar, timeAgo, useAsync } from '../components/common';
 import { docCompletion } from '../docStats';
 
-const KIND_LABEL: Record<string, string> = { paste: 'Pasted', txt: 'TXT', md: 'Markdown', pdf: 'PDF', docx: 'Word', epub: 'EPUB', csv: 'CSV' };
+const KIND_LABEL: Record<string, string> = { paste: 'Pasted', txt: 'TXT', md: 'Markdown', pdf: 'PDF', docx: 'Word', epub: 'EPUB', csv: 'CSV', audio: 'Audio' };
 
 export function Library() {
   const { data, loading, error, reload } = useAsync(async () => {
@@ -86,7 +86,7 @@ export function Library() {
                     <a className="btn btn-primary" href={`#/practice/${doc.id}`}>
                       <Icon name="play" size={14} /> Practice
                     </a>
-                    <a className="btn ghost" href={`#/doc/${doc.id}`} aria-label={`Edit ${doc.title}`} title="Edit text">
+                    <a className="btn ghost" href={doc.source.kind === 'audio' ? `#/audio/${doc.id}` : `#/doc/${doc.id}`} aria-label={`Edit ${doc.title}`} title={doc.source.kind === 'audio' ? 'Edit segments' : 'Edit text'}>
                       <Icon name="edit" size={18} />
                     </a>
                     <button className="ghost icon-btn" onClick={() => setConfirming(doc.id)} aria-label={`Delete ${doc.title}`} title="Delete">

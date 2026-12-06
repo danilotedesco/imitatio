@@ -4,7 +4,10 @@ import { cleanupText, DEFAULT_CLEANUP, type CleanupOptions } from '../../core/cl
 import { guessLanguage, LANGUAGES } from '../../core/languages';
 import { parseSections, segmentText } from '../../core/segment';
 import type { SourceKind } from '../../core/types';
-import { newId, saveDoc } from '../../storage/db';
+import { newId, saveDoc, saveMedia } from '../../storage/db';
+import { AUDIO_EXTENSIONS, canPlayAudioType, isAudioFileName, readAudioDuration } from '../../audio/clipSpeaker';
+
+const MAX_AUDIO_MB = 300;
 import { navigate } from '../../router';
 import { updateSettings, useSettings } from '../../settings';
 import { Icon } from '../components/Icon';
@@ -37,7 +40,39 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
   const [over, setOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  async function handleAudio(file: File) {
+    setError(null);
+    if (file.size > MAX_AUDIO_MB * 1048576) return setError(`This audio file is larger than ${MAX_AUDIO_MB} MB. Shorten or compress it first.`);
+    if (file.type && !canPlayAudioType(file.type)) return setError(`This browser cannot play ${file.type} audio. Try MP3, M4A (AAC) or WAV.`);
+    setBusy(`Reading ${file.name}…`);
+    try {
+      const est = await navigator.storage?.estimate?.().catch(() => undefined);
+      if (est?.quota && est.usage !== undefined && est.quota - est.usage < file.size * 1.2) throw new Error('There is not enough storage space on this device for this file.');
+      const durationSec = await readAudioDuration(file);
+      const id = newId();
+      const mime = file.type || 'audio/*';
+      await saveMedia({ docId: id, blob: file, mime, size: file.size, fileName: file.name, createdAt: Date.now() });
+      await saveDoc({
+        id,
+        title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Recording',
+        text: '',
+        lang: settings.defaultLang,
+        source: { kind: 'audio', fileName: file.name },
+        clips: [],
+        media: { mime, size: file.size, durationSec },
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      navigate(`/audio/${id}`);
+    } catch (e) {
+      setError(`This audio file could not be imported: ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleFile(file: File) {
+    if (isAudioFileName(file.name) || file.type.startsWith('audio/')) return handleAudio(file);
     setError(null);
     setBusy(`Reading ${file.name}…`);
     try {
@@ -115,11 +150,11 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
         >
           <Icon name="upload" size={30} />
           <p style={{ color: 'var(--text)' }}>{busy ?? 'Drop a file here, or choose one'}</p>
-          <p className="small">PDF, Word (.docx), EPUB, Markdown, TXT, CSV — read on your device, never uploaded.</p>
+          <p className="small">PDF, Word (.docx), EPUB, Markdown, TXT, CSV — or a recording of a real speaker (MP3, M4A, WAV, OGG…). Read on your device, never uploaded.</p>
           <input
             ref={fileInput}
             type="file"
-            accept={ACCEPTED_EXTENSIONS.join(',')}
+            accept={[...ACCEPTED_EXTENSIONS, ...AUDIO_EXTENSIONS, 'audio/*'].join(',')}
             className="visually-hidden"
             data-testid="file-input"
             onChange={(e) => {

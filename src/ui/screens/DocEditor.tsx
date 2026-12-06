@@ -23,6 +23,10 @@ export function DocEditor({ id }: { id: string }) {
   }, [doc]);
 
   if (doc === undefined) return <div className="page" aria-busy="true" />;
+  if (doc && doc.source.kind === 'audio') {
+    navigate(`/audio/${doc.id}`);
+    return null;
+  }
   if (doc === null)
     return (
       <div className="page">

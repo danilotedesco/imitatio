@@ -21,9 +21,15 @@ const PATHS: Record<string, string> = {
   speaker: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
   skip: 'M5 5l8 7-8 7zM13 5l8 7-8 7z',
   close: 'M6 6l12 12M18 6 6 18',
+  review: 'M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h0',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  stop: 'M6 6h12v12H6z',
+  plusTime: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M18 3l2 2M6 3 4 5',
+  scissors: 'M6 6a2.5 2.5 0 1 0 0 .1M6 18a2.5 2.5 0 1 0 0 .1M8 7.5 20 17M8 16.5 20 7',
 };
 
-const FILLED = new Set(['play', 'pause', 'prev', 'next', 'skip']);
+const FILLED = new Set(['play', 'pause', 'prev', 'next', 'skip', 'stop']);
 
 export function Icon({ name, size = 20, label }: { name: keyof typeof PATHS | string; size?: number; label?: string }) {
   const filled = FILLED.has(name);
