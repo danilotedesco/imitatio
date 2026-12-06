@@ -1,10 +1,6 @@
 Flask
 pandas
-gTTS
 pydub
-Flask-Cors
-google-cloud-texttospeech
 edge-tts
-boto3
 imageio-ffmpeg
-audioop-lts
+Flask-Cors
