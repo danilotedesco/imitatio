@@ -130,6 +130,11 @@ export function App() {
         </nav>
       </aside>
       <main className="main" id="main">
+        {__APP_CHANNEL__ === 'preview' && (
+          <div className="notice preview-banner small">
+            Preview build for testing ({__APP_VERSION__}). Its data is kept apart from the public Imitatio site; export a backup of anything you want to keep.
+          </div>
+        )}
         {dbBlocked && (
           <div className="notice" role="alert">
             Imitatio is open in another tab or window with an older version. Close or reload that tab to finish updating your library. Your data is safe.

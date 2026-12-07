@@ -5,11 +5,18 @@ import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+// IMITATIO_CHANNEL=preview builds the test version for a separate preview address: its own
+// app name, manifest id and theme colour (so an installed preview is a different app from
+// the public one) and a visible "Preview" banner. Storage is isolated by the preview's
+// different origin. The production build is unchanged.
+const channel = process.env.IMITATIO_CHANNEL === 'preview' ? 'preview' : 'production';
+const preview = channel === 'preview';
+
 // BASE_PATH lets the same build run at the domain root or in a sub-folder
 // (e.g. GitHub Pages at /imitatio/). Relative './' works for both.
 export default defineConfig({
   base: process.env.BASE_PATH ?? './',
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __APP_CHANNEL__: JSON.stringify(channel) },
   plugins: [
     react(),
     VitePWA({
@@ -17,10 +24,11 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Imitatio — Listen. Imitate. Improve.',
-        short_name: 'Imitatio',
+        ...(preview ? { id: './?channel=preview' } : {}),
+        name: preview ? 'Imitatio Preview (test build)' : 'Imitatio — Listen. Imitate. Improve.',
+        short_name: preview ? 'Imitatio Test' : 'Imitatio',
         description: 'Turn your own texts into listening, repetition and shadowing practice.',
-        theme_color: '#2f5d62',
+        theme_color: preview ? '#7a4b00' : '#2f5d62',
         background_color: '#f6f5f1',
         display: 'standalone',
         start_url: '.',

@@ -51,7 +51,14 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
       const durationSec = await readAudioDuration(file);
       const id = newId();
       const mime = file.type || 'audio/*';
-      await saveMedia({ docId: id, blob: file, mime, size: file.size, fileName: file.name, createdAt: Date.now() });
+      try {
+        await saveMedia({ docId: id, blob: file, mime, size: file.size, fileName: file.name, createdAt: Date.now() });
+      } catch (e) {
+        const name = (e as DOMException)?.name;
+        if (name === 'QuotaExceededError') throw new Error('There is not enough storage space on this device for this file.');
+        // Safari private browsing (and some restricted modes) cannot store audio in the browser.
+        throw new Error('this browser window cannot store audio files (private browsing does not allow it). Open Imitatio in a normal window and try again.');
+      }
       await saveDoc({
         id,
         title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Recording',

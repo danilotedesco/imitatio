@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import type { DailyStats, DocProgress, ImitatioDoc, RecordingEntry, ReviewItem, SessionRecord } from '../core/types';
 
 export interface MediaEntry {
@@ -10,7 +10,7 @@ export interface MediaEntry {
   createdAt: number;
 }
 
-interface ImitatioDB extends DBSchema {
+export interface ImitatioDB extends DBSchema {
   docs: { key: string; value: ImitatioDoc; indexes: { updatedAt: number } };
   progress: { key: string; value: DocProgress };
   recordings: { key: string; value: RecordingEntry; indexes: { docId: string } };
@@ -57,7 +57,11 @@ export function onDatabaseBlocked(cb: () => void): () => void {
 export function db() {
   if (!dbPromise) {
     const opening = openDB<ImitatioDB>(DB_NAME, DB_VERSION, {
-      upgrade(d, oldVersion) {
+      upgrade(d, oldVersion, _newVersion, tx) {
+        // If the upgrade fails, the whole version change is rolled back (the old
+        // library stays as it was) and openDB rejects; the transaction's own
+        // rejection is expected and handled here.
+        tx.done.catch(() => undefined);
         if (oldVersion < 1) {
           const docs = d.createObjectStore('docs', { keyPath: 'id' });
           docs.createIndex('updatedAt', 'updatedAt');
@@ -256,10 +260,19 @@ export async function getMedia(docId: string) {
 
 // ---------- backup ----------
 
+/**
+ * Lightweight backup (JSON). Versions:
+ *   1 (v0.1): docs, progress, daily
+ *   2 (v0.2.0 RC1): + review, sessions
+ *   3 (v0.2.0 RC3): + settings (preferences, practice settings, guided routine, chosen voices)
+ * Recordings and imported audio are never included; the complete backup (ZIP,
+ * storage/completeBackup.ts) adds them.
+ */
+export const BACKUP_VERSION = 3;
+
 export interface Backup {
   app: 'imitatio';
-  /** 1: docs, progress, daily. 2: + review, sessions. Recordings and imported audio are never included. */
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   exportedAt: string;
   appVersion?: string;
   docs: ImitatioDoc[];
@@ -267,14 +280,24 @@ export interface Backup {
   daily: DailyStats[];
   review?: ReviewItem[];
   sessions?: SessionRecord[];
+  /** Version 3: the app settings object as stored on the device. */
+  settings?: unknown;
 }
 
-/** Export documents, progress, statistics, marked segments and session history (no recordings, no audio files). */
-export async function exportBackup(appVersion?: string): Promise<Backup> {
+export interface RestoreCounts {
+  docs: number;
+  review: number;
+  sessions: number;
+  /** Version 3 backups: the settings to apply (validated by the caller). */
+  settings?: unknown;
+}
+
+/** Export documents, progress, statistics, marked segments, session history and (if given) settings. No recordings, no audio files. */
+export async function exportBackup(appVersion?: string, settings?: unknown): Promise<Backup> {
   const d = await db();
   return {
     app: 'imitatio',
-    version: 2,
+    version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     appVersion,
     docs: await d.getAll('docs'),
@@ -282,6 +305,7 @@ export async function exportBackup(appVersion?: string): Promise<Backup> {
     daily: await d.getAll('daily'),
     review: await d.getAll('review'),
     sessions: await d.getAll('sessions'),
+    ...(settings !== undefined ? { settings } : {}),
   };
 }
 
@@ -289,22 +313,24 @@ function isObj(x: unknown): x is Record<string, unknown> {
   return !!x && typeof x === 'object';
 }
 
-/**
- * Restore a backup (version 1 or 2). Merges into existing data: documents,
- * progress, review items and sessions with the same id are replaced by the
- * backup's copy; daily statistics keep the larger value per field so that
- * restoring the same backup twice does not double-count.
- */
-export async function importBackup(data: unknown): Promise<{ docs: number; review: number; sessions: number }> {
+/** Throws a readable error unless `data` is a backup this version can restore. */
+export function validateBackup(data: unknown): Backup {
   if (!isObj(data) || data.app !== 'imitatio' || !Array.isArray(data.docs)) throw new Error('This file is not an Imitatio backup.');
-  if (data.version !== 1 && data.version !== 2) throw new Error('This backup was made by a newer version of Imitatio. Update the app first.');
-  const b = data as unknown as Backup;
-  const d = await db();
-  const tx = d.transaction(['docs', 'progress', 'daily', 'review', 'sessions'], 'readwrite');
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3) throw new Error('This backup was made by a newer version of Imitatio. Update the app first.');
+  return data as unknown as Backup;
+}
+
+export type BackupTx = IDBPTransaction<ImitatioDB, ('docs' | 'progress' | 'daily' | 'review' | 'sessions' | 'recordings' | 'media')[], 'readwrite'>;
+export const DATA_STORES = ['docs', 'progress', 'daily', 'review', 'sessions'] as const;
+
+/** Writes a validated backup's data into an open transaction (which must include DATA_STORES). Returns what was written. */
+export async function writeBackupData(tx: BackupTx, b: Backup): Promise<RestoreCounts & { docIds: Set<string> }> {
   let docs = 0;
+  const docIds = new Set<string>();
   for (const doc of b.docs) {
     if (isObj(doc) && typeof doc.id === 'string' && typeof doc.text === 'string' && typeof doc.lang === 'string') {
       await tx.objectStore('docs').put({ ...doc, title: typeof doc.title === 'string' ? doc.title : 'Untitled', source: isObj(doc.source) ? doc.source : { kind: 'paste' } });
+      docIds.add(doc.id);
       docs++;
     }
   }
@@ -329,8 +355,42 @@ export async function importBackup(data: unknown): Promise<{ docs: number; revie
       sessions++;
     }
   }
-  await tx.done;
-  return { docs, review, sessions };
+  return { docs, review, sessions, docIds, ...(b.version === 3 && isObj(b.settings) ? { settings: b.settings } : {}) };
+}
+
+/**
+ * Restore a lightweight backup (version 1, 2 or 3) in one transaction: either
+ * everything is restored or nothing. Merges into existing data: documents,
+ * progress, review items and sessions with the same id are replaced by the
+ * backup's copy; daily statistics keep the larger value per field so that
+ * restoring the same backup twice does not double-count. Settings are returned
+ * for the caller to apply.
+ */
+export async function importBackup(data: unknown): Promise<RestoreCounts> {
+  const b = validateBackup(data);
+  const d = await db();
+  const tx = d.transaction([...DATA_STORES], 'readwrite') as unknown as BackupTx;
+  try {
+    const { docIds: _ids, ...counts } = await writeBackupData(tx, b);
+    await tx.done;
+    return counts;
+  } catch (e) {
+    abortQuietly(tx);
+    await tx.done.catch(() => undefined);
+    throw e;
+  }
+}
+
+/**
+ * A write that throws (rather than failing as a request) does not abort the
+ * transaction by itself: the earlier writes would still commit. Abort explicitly.
+ */
+export function abortQuietly(tx: { abort(): void }) {
+  try {
+    tx.abort();
+  } catch {
+    /* already committed or aborted */
+  }
 }
 
 export async function deleteEverything() {

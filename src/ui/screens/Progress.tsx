@@ -6,14 +6,7 @@ import { updateSettings, useSettings } from '../../settings';
 import { formatDuration, ProgressBar, useAsync } from '../components/common';
 import { docCompletion } from '../docStats';
 
-function download(name: string, type: string, content: string) {
-  const blob = new Blob([content], { type });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+import { downloadText as download } from '../download';
 
 export function Progress() {
   const settings = useSettings();

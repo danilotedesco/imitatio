@@ -108,7 +108,7 @@ export function Practice({ id, review = false }: { id?: string; review?: boolean
   if (data.doc.source.kind === 'audio' && !data.media)
     return (
       <div className="page">
-        <p className="notice error" role="alert">The audio file of this document is missing from this device (audio files are not included in backups). Import it again.</p>
+        <p className="notice error" role="alert">The audio file of this document is missing from this device (a backup without audio does not contain it). Restore a complete backup, or import the file again.</p>
       </div>
     );
   if (data.doc.source.kind === 'audio' && clipSegments(data.doc).length === 0)

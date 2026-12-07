@@ -24,9 +24,9 @@ export const LANGUAGES: LanguageOption[] = [
   { tag: 'de-DE', label: 'German', voiceLangs: ['de-DE', 'de'] },
   {
     tag: 'la',
-    label: 'Latin',
+    label: 'Latin (Italian voice, Ecclesiastical-style)',
     voiceLangs: ['la', 'it-IT', 'it'],
-    note: 'No natural Latin voices exist yet. An Italian voice is used as an approximation (close to ecclesiastical pronunciation).',
+    note: 'Devices rarely include a Latin voice, so an Italian voice reads Latin. This only approximates the Ecclesiastical (Italianate) pronunciation; it is not the Classical (restored) pronunciation taught in most Latin courses, and vowel length and word stress may be wrong. For Classical pronunciation, import a recording by a teacher as audio.',
   },
 ];
 

@@ -66,7 +66,7 @@ export function About() {
         <ul>
           <li>It does not assess your pronunciation, accent, fluency or level, and it gives no scores.</li>
           <li>“Speaking time” is the time you had to speak (your turns and shadowing), not proof that you spoke, unless you recorded yourself.</li>
-          <li>Synthetic voices are models, not native speakers. Their quality, accent and speed depend on your device. Latin uses an Italian voice as an approximation.</li>
+          <li>Synthetic voices are models, not native speakers. Their quality, accent and speed depend on your device. Latin is read by an Italian voice: an approximation of Ecclesiastical pronunciation, not Classical pronunciation, and not a model of vowel length or stress.</li>
           <li>Your marks and reflections are your own judgements, not test results.</li>
           <li>The methods behind Imitatio have research support, but Imitatio itself has not yet been tested in a study. It is not scientifically proven to improve pronunciation.</li>
         </ul>

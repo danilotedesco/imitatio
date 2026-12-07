@@ -61,21 +61,36 @@ const KEY = 'imitatio.settings.v1';
 const listeners = new Set<() => void>();
 let current: AppSettings = load();
 
+/** Fills missing fields with defaults and drops unknown top-level keys, so stored or restored settings from any version are usable. */
+export function normaliseSettings(raw: unknown): AppSettings {
+  const parsed = (raw && typeof raw === 'object' ? raw : {}) as Partial<AppSettings>;
+  const known = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in DEFAULT_SETTINGS)) as Partial<AppSettings>;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...known,
+    practice: { ...DEFAULT_PRACTICE, ...parsed.practice, wait: { ...DEFAULT_PRACTICE.wait, ...parsed.practice?.wait } },
+    voices: { ...(parsed.voices && typeof parsed.voices === 'object' ? parsed.voices : {}) },
+    guided: normalisePlan(parsed.guided),
+  };
+}
+
 function load(): AppSettings {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      practice: { ...DEFAULT_PRACTICE, ...parsed.practice, wait: { ...DEFAULT_PRACTICE.wait, ...parsed.practice?.wait } },
-      voices: { ...parsed.voices },
-      guided: normalisePlan(parsed.guided),
-    };
+    return normaliseSettings(JSON.parse(raw));
   } catch {
     return DEFAULT_SETTINGS;
   }
+}
+
+/**
+ * Applies settings from a backup. The introduction stays dismissed, and the
+ * "continue" document is kept only if it exists on this device (checked by the caller).
+ */
+export function restoreSettings(raw: unknown) {
+  const next = normaliseSettings(raw);
+  updateSettings({ ...next, introSeen: true });
 }
 
 export function getSettings() {

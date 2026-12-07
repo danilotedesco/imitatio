@@ -3,7 +3,8 @@ import { LANGUAGES } from '../../core/languages';
 import { countRecordings, deleteAllRecordings, deleteEverything, exportBackup, importBackup } from '../../storage/db';
 import { recordingSupported } from '../../audio/recorder';
 import { speechSupported, voiceMatch } from '../../audio/webSpeech';
-import { DEFAULT_PRACTICE, resetSettings, updatePractice, updateSettings, useSettings, type Theme } from '../../settings';
+import { DEFAULT_PRACTICE, getSettings, resetSettings, restoreSettings, updatePractice, updateSettings, useSettings, type Theme } from '../../settings';
+import { downloadBlob, formatMB, today } from '../download';
 import { LanguageSelect, useAsync, useVoices, VoiceSelect } from '../components/common';
 import { PracticeSettingsPanel } from '../components/PracticeSettingsPanel';
 
@@ -22,6 +23,8 @@ export function SettingsScreen() {
   const persisted = useAsync(async () => (navigator.storage?.persisted ? navigator.storage.persisted() : false), []);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const audio = useAsync(async () => (await import('../../storage/completeBackup')).audioBytes(), []);
   const [micState, setMicState] = useState<string>('unknown');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -36,22 +39,62 @@ export function SettingsScreen() {
   }, []);
 
   async function doExport() {
-    const data = await exportBackup(__APP_VERSION__);
-    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `imitatio-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    setMsg({ kind: 'ok', text: `Exported ${data.docs.length} documents with progress, statistics, marked segments and session history.` });
+    const data = await exportBackup(__APP_VERSION__, getSettings());
+    downloadBlob(`imitatio-backup-${today()}.json`, new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+    setMsg({ kind: 'ok', text: `Exported ${data.docs.length} texts with progress, statistics, marked segments, session history and settings. Recordings and imported audio are not in this file.` });
+  }
+
+  async function doExportComplete() {
+    setBusy('Preparing the complete backup…');
+    try {
+      const { exportCompleteBackup } = await import('../../storage/completeBackup');
+      const { blob, manifest } = await exportCompleteBackup({ appVersion: __APP_VERSION__, settings: getSettings(), onProgress: (d, t) => setBusy(`Preparing the complete backup… ${d} of ${t} audio files`) });
+      downloadBlob(`imitatio-complete-backup-${today()}.zip`, blob);
+      const c = manifest.counts;
+      setMsg({ kind: 'ok', text: `Exported ${c.docs} texts, ${c.recordings} recordings and ${c.media} imported audio files (${formatMB(blob.size)}), with progress, history and settings. The file contains your voice: keep it private.` });
+    } catch (e) {
+      setMsg({ kind: 'error', text: `The complete backup could not be made: ${(e as Error).message || 'the browser ran out of memory or storage'}. The backup without audio still works.` });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function applySettings(raw: unknown) {
+    if (raw === undefined) return '';
+    restoreSettings(raw);
+    return ' Settings were restored.';
   }
 
   async function doImport(f: File) {
+    setBusy('Restoring…');
     try {
-      const r = await importBackup(JSON.parse(await f.text()));
-      setMsg({ kind: 'ok', text: `Restored ${r.docs} documents, ${r.review} marked segments and ${r.sessions} sessions.` });
+      const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+      if (head[0] === 0x50 && head[1] === 0x4b) {
+        const { NotEnoughSpaceError, readCompleteBackup, restoreCompleteBackup } = await import('../../storage/completeBackup');
+        const b = await readCompleteBackup(f);
+        let r;
+        let audioNote = '';
+        try {
+          r = await restoreCompleteBackup(b);
+        } catch (e) {
+          if (e instanceof NotEnoughSpaceError || !b.audio.length) throw e;
+          // The browser refused the audio (for example in private browsing): restore the rest.
+          r = await restoreCompleteBackup(b, { audio: false });
+          audioNote = ` The ${b.audio.length} audio files could not be stored in this browser (private browsing cannot store audio) and were not restored.`;
+        }
+        const damaged = r.damaged.length ? ` ${r.damaged.length} audio files were damaged in the backup file and were skipped.` : '';
+        const orphaned = r.orphaned ? ` ${r.orphaned} audio files belonged to texts that are not in the backup and were skipped.` : '';
+        setMsg({ kind: audioNote || damaged ? 'error' : 'ok', text: `Restored ${r.docs} texts, ${r.review} marked segments, ${r.sessions} sessions, ${r.recordings} recordings and ${r.media} imported audio files.${applySettings(r.settings)}${audioNote}${damaged}${orphaned}` });
+      } else {
+        const r = await importBackup(JSON.parse(await f.text()));
+        setMsg({ kind: 'ok', text: `Restored ${r.docs} texts, ${r.review} marked segments and ${r.sessions} sessions.${applySettings(r.settings)}` });
+      }
+      recCount.reload();
+      audio.reload();
     } catch (e) {
-      setMsg({ kind: 'error', text: e instanceof SyntaxError ? 'This file is not valid JSON.' : (e as Error).message });
+      setMsg({ kind: 'error', text: e instanceof SyntaxError ? 'This file is not an Imitatio backup.' : `Nothing was changed. ${(e as Error).message}` });
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -185,14 +228,32 @@ export function SettingsScreen() {
           Documents, progress and recordings are stored only in this browser on this device. Nothing is uploaded.
           {storage.data ? ` Using ${((storage.data.usage ?? 0) / 1048576).toFixed(1)} MB.` : ''} {persisted.data ? 'Storage is protected from automatic clean-up.' : 'The browser may clear storage if the device runs low on space; export a backup regularly.'}
         </p>
+        <h3 className="small">Backups</h3>
+        <ul className="small muted" style={{ margin: 0, paddingLeft: '1.2em', lineHeight: 1.6 }}>
+          <li>
+            <strong>Backup without audio</strong> (small JSON file): texts, progress, statistics, marked segments, session history and settings.
+          </li>
+          <li>
+            <strong>Complete backup</strong> (ZIP file): all of the above plus your recordings and imported audio
+            {audio.data ? ` (${audio.data.files} audio files, about ${formatMB(audio.data.bytes)})` : ''}. It contains your voice: keep the file private.
+          </li>
+        </ul>
         <div className="row">
-          <button onClick={doExport}>Export backup</button>
-          <button onClick={() => fileRef.current?.click()}>Restore backup</button>
+          <button onClick={doExport} disabled={!!busy}>
+            Export backup without audio
+          </button>
+          <button onClick={doExportComplete} disabled={!!busy}>
+            Export complete backup
+          </button>
+          <button onClick={() => fileRef.current?.click()} disabled={!!busy}>
+            Restore backup
+          </button>
           <input
             ref={fileRef}
             type="file"
-            accept="application/json,.json"
+            accept="application/json,.json,application/zip,.zip"
             className="visually-hidden"
+            aria-label="Backup file to restore"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void doImport(f);
@@ -200,7 +261,12 @@ export function SettingsScreen() {
             }}
           />
         </div>
-        <p className="small muted">Backups include texts, progress, statistics, marked segments and session history. Recordings and imported audio files are not included.</p>
+        {busy && (
+          <p className="small" role="status" aria-live="polite">
+            {busy}
+          </p>
+        )}
+        <p className="small muted">Restoring adds the backup's texts to this device and replaces texts with the same identity; nothing else is deleted. If a restore fails, nothing is changed.</p>
         <hr className="divider" />
         {confirmWipe ? (
           <div className="row">

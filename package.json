@@ -13,6 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:repeat": "node testing/repeat-unit.mjs",
+    "build:preview": "tsc --noEmit && IMITATIO_CHANNEL=preview vite build --outDir dist-preview --emptyOutDir",
     "test:e2e": "playwright test"
   },
   "dependencies": {

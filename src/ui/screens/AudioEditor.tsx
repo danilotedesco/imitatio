@@ -39,7 +39,7 @@ export function AudioEditor({ id }: { id: string }) {
       if (m) {
         u = URL.createObjectURL(m.blob);
         setUrl(u);
-      } else setMsg({ kind: 'error', text: 'The audio file is missing on this device (audio files are not included in backups). Delete this document and import the file again.' });
+      } else setMsg({ kind: 'error', text: 'The audio file is missing on this device (a backup without audio does not contain it). Restore a complete backup, or delete this document and import the file again.' });
     })();
     return () => {
       alive = false;
@@ -185,7 +185,7 @@ export function AudioEditor({ id }: { id: string }) {
 
       <section className="card flat row between">
         <span className="small muted">
-          {doc.media ? `${(doc.media.size / 1048576).toFixed(1)} MB stored on this device. ` : ''}Audio files are not included in backups.
+          {doc.media ? `${(doc.media.size / 1048576).toFixed(1)} MB stored on this device. ` : ''}Only the complete backup (Settings) includes audio files.
         </span>
         {confirmDelete ? (
           <span className="row">
