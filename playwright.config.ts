@@ -16,7 +16,7 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173/', permissions: ['microphone'], launchOptions, trace: 'retain-on-failure' },
   webServer: { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/', reuseExistingServer: true },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 }, launchOptions }, testIgnore: /mobile\.spec\.ts/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 }, launchOptions }, testIgnore: [/mobile\.spec\.ts/, /private-mode\.spec\.ts/] },
     { name: 'mobile', use: { ...devices['Pixel 7'], launchOptions }, testMatch: /mobile\.spec\.ts/ },
   ],
 });

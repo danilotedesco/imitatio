@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
+import { expect, linkTabKey, setNetwork, test, type Page } from './support';
 import { installFakeSpeech, TEXT } from './fakeSpeech';
 
 /**
@@ -215,19 +216,20 @@ test('backup export, delete everything, restore', async ({ page }) => {
   await addText(page, { title: 'Backed up' });
   await page.getByRole('button', { name: 'Needs practice' }).click();
   await page.goto('./#/settings');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export backup' }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export backup without audio' }).click()]);
   const path = (await dl.path())!;
   const backup = JSON.parse(readFileSync(path, 'utf8'));
-  expect(backup.version).toBe(2);
+  expect(backup.version).toBe(3);
   expect(backup.review).toHaveLength(1);
+  expect(backup.settings.practice).toBeTruthy();
   await page.getByRole('button', { name: 'Delete all data…' }).click();
   await page.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page.getByText('All data was deleted.')).toBeVisible();
   await page.goto('./#/library');
   await expect(page.getByText('Your library is empty.')).toBeVisible();
   await page.goto('./#/settings');
-  await page.locator('input[type=file][accept*="json"]').setInputFiles(path);
-  await expect(page.getByText('Restored 1 documents, 1 marked segments')).toBeVisible();
+  await page.getByLabel('Backup file to restore').setInputFiles(path);
+  await expect(page.getByText('Restored 1 texts, 1 marked segments')).toBeVisible();
   await page.goto('./#/library');
   await expect(page.getByTestId('doc-item')).toContainText('Backed up');
 });
@@ -325,9 +327,11 @@ test('authentic audio: import a recording, split it, practise the clips', async 
   await expect(page.getByTestId('doc-item')).toContainText('Audio');
 });
 
-test('keyboard and screen-reader basics on the practice screen', async ({ page }) => {
+test('keyboard and screen-reader basics on the practice screen', async ({ page, browserName }) => {
   await page.goto('./#/');
-  await page.keyboard.press('Tab');
+  // The app renders after a short check for an older library (main.tsx); press Tab only once it is there.
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.keyboard.press(linkTabKey(browserName));
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await addText(page);
   // Every button has an accessible name.
@@ -347,25 +351,33 @@ test('keyboard and screen-reader basics on the practice screen', async ({ page }
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
 });
 
-test('new screens open offline after the first visit', async ({ page, context }) => {
-  await page.goto('./#/');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
+// Offline needs the service worker's Cache Storage. In Playwright's WebKit 18 build on macOS 12, a
+// persistent profile silently drops every Cache Storage write (VALIDATION_REPORT §00.2, X-06), so these
+// tests run in an ordinary (ephemeral) context in every engine. They do not need stored audio.
+test.describe('offline', () => {
+  test.use({ persistentContext: false });
+  test('new screens open offline after the first visit', async ({ page, context, offlineSwitch }) => {
+    await page.goto('./#/');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await setNetwork(context, offlineSwitch, false);
+    await page.reload();
+    await page.goto('./#/about');
+    await expect(page.getByRole('heading', { name: 'Learning methods and scientific foundations' })).toBeVisible();
+    await page.goto('./#/review');
+    await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
+    await setNetwork(context, offlineSwitch, true);
   });
-  await page.reload();
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await context.setOffline(true);
-  await page.reload();
-  await page.goto('./#/about');
-  await expect(page.getByRole('heading', { name: 'Learning methods and scientific foundations' })).toBeVisible();
-  await page.goto('./#/review');
-  await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
-  await context.setOffline(false);
 });
 
-test('skip link moves focus to the content; the content area is not focusable otherwise', async ({ page }) => {
+test('skip link moves focus to the content; the content area is not focusable otherwise', async ({ page, browserName }) => {
   await page.goto('./#/');
-  await page.keyboard.press('Tab');
+  // The app renders after a short check for an older library (main.tsx); press Tab only once it is there.
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.keyboard.press(linkTabKey(browserName));
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
@@ -391,4 +403,101 @@ test('a recording that cannot be stored is kept for this page and explained', as
   await page.getByRole('button', { name: 'Stop recording' }).click();
   await expect(page.getByText(/could not be saved on this device/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'My recording' })).toBeEnabled();
+});
+
+test('complete backup keeps imported audio: export, delete everything, restore, practise', async ({ page }) => {
+  await page.goto('./#/import?tab=file');
+  await page.getByTestId('file-input').setInputFiles({ name: 'speaker.wav', mimeType: 'audio/wav', buffer: wav() });
+  await expect(page.getByRole('heading', { name: 'Audio segments' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('0:03.0', { exact: false })).toBeVisible();
+  await page.locator('audio').evaluate((a: HTMLAudioElement) => (a.currentTime = 1.2));
+  await page.getByRole('button', { name: 'Split here' }).click();
+  await expect(page.getByTestId('clip')).toHaveCount(2);
+  await page.getByLabel('Transcript of segment 1').fill('Restored clip');
+  await page.getByRole('button', { name: 'Save and practise' }).click();
+  await expect(page.getByTestId('current-sentence')).toHaveText('Restored clip');
+  await page.goto('./#/settings');
+  await expect(page.getByText(/1 audio files, about/)).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export complete backup' }).click()]);
+  expect(dl.suggestedFilename()).toMatch(/^imitatio-complete-backup-.*\.zip$/);
+  const path = (await dl.path())!;
+  const zip = unzipSync(new Uint8Array(readFileSync(path)));
+  const manifest = JSON.parse(strFromU8(zip['manifest.json']));
+  expect(manifest.counts).toMatchObject({ docs: 1, media: 1, recordings: 0 });
+  expect(zip['audio/imported/00001.wav'].length).toBe(wav().length);
+  await expect(page.getByText(/Exported 1 texts, 0 recordings and 1 imported audio files/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete all data…' }).click();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByText('All data was deleted.')).toBeVisible();
+  await page.getByLabel('Backup file to restore').setInputFiles(path);
+  await expect(page.getByText(/Restored 1 texts, .* 0 recordings and 1 imported audio files/)).toBeVisible();
+  await page.goto('./#/library');
+  await expect(page.getByTestId('doc-item')).toContainText('Audio');
+  await page.goto('./#/practice');
+  await expect(page.getByTestId('current-sentence')).toHaveText('Restored clip');
+  await page.getByTestId('play').click();
+  // The restored audio plays through a real <audio> element, then the learner's turn starts.
+  await expect(page.locator('.phase')).toContainText('Your turn', { timeout: 10_000 });
+});
+
+test('a library from Imitatio 0.1 is offered a backup before it is upgraded', async ({ page }) => {
+  await page.goto('./#/about');
+  // Replace the library with one made by version 0.1 (database version 1).
+  await page.evaluate(async () => {
+    await new Promise((r) => {
+      const del = indexedDB.deleteDatabase('imitatio');
+      del.onsuccess = del.onerror = del.onblocked = r;
+    });
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('imitatio', 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        d.createObjectStore('docs', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
+        d.createObjectStore('progress', { keyPath: 'docId' });
+        d.createObjectStore('recordings', { keyPath: 'key' }).createIndex('docId', 'docId');
+        d.createObjectStore('daily', { keyPath: 'date' });
+        req.transaction!.objectStore('docs').put({ id: 'old1', title: 'From version 0.1', text: 'Salve. Quid agis?', lang: 'la', source: { kind: 'paste' }, createdAt: 1, updatedAt: 1 });
+        req.transaction!.objectStore('daily').put({ date: '2026-11-30', listenMs: 60000, speakMs: 30000, segments: 4 });
+      };
+      req.onsuccess = () => {
+        req.result.close();
+        resolve();
+      };
+      req.onerror = () => reject(req.error);
+    });
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Imitatio has been updated' })).toBeVisible();
+  await expect(page.getByText('the previous version of Imitatio cannot open this library')).toBeVisible();
+  // Nothing has been upgraded yet.
+  expect(await page.evaluate(async () => (await indexedDB.databases()).find((x) => x.name === 'imitatio')?.version)).toBe(1);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save backup (texts and progress)' }).click()]);
+  const backup = JSON.parse(readFileSync((await dl.path())!, 'utf8'));
+  expect(backup).toMatchObject({ app: 'imitatio', version: 1 });
+  expect(backup.docs[0].title).toBe('From version 0.1');
+  await expect(page.getByText('Imitatio 0.1 and 0.2 can both restore this file.')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue to Imitatio' }).click();
+  await page.goto('./#/library');
+  await expect(page.getByTestId('doc-item')).toContainText('From version 0.1');
+  expect(await page.evaluate(async () => (await indexedDB.databases()).find((x) => x.name === 'imitatio')?.version)).toBe(2);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Imitatio has been updated' })).toHaveCount(0);
+});
+
+test('imported audio that the browser cannot store is explained, and no empty text is left behind', async ({ page }) => {
+  // Simulates a browser that refuses to store audio (Safari private browsing). The real
+  // refusal is exercised in WebKit by private-mode.spec.ts (cross-engine runs).
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+      if (this.name === 'media') throw new DOMException('BlobURLs are not yet supported', 'DataCloneError');
+      return put.apply(this, args);
+    };
+  });
+  await page.goto('./#/import?tab=file');
+  await page.getByTestId('file-input').setInputFiles({ name: 'speaker.wav', mimeType: 'audio/wav', buffer: wav() });
+  await expect(page.getByText(/cannot store audio files \(private browsing does not allow it\)/)).toBeVisible({ timeout: 10_000 });
+  await page.goto('./#/library');
+  await expect(page.getByText('Your library is empty.')).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, setNetwork, test } from './support';
 import { installFakeSpeech, TEXT } from './fakeSpeech';
 
 test.beforeEach(async ({ page }) => {
@@ -27,18 +27,24 @@ test('mobile layout: bottom navigation, no horizontal overflow, practice control
   await page.screenshot({ path: 'test-results/screens/mobile-practice.png' });
 });
 
-test('works offline after the first visit (service worker)', async ({ page, context }) => {
-  await page.goto('./#/');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
+// Offline needs the service worker's Cache Storage. In Playwright's WebKit 18 build on macOS 12, a
+// persistent profile silently drops every Cache Storage write (VALIDATION_REPORT §00.2, X-06), so these
+// tests run in an ordinary (ephemeral) context in every engine. They do not need stored audio.
+test.describe('offline', () => {
+  test.use({ persistentContext: false });
+  test('works offline after the first visit (service worker)', async ({ page, context, offlineSwitch }) => {
+    await page.goto('./#/');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await setNetwork(context, offlineSwitch, false);
+    await page.reload();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    await page.goto('./#/import?tab=file');
+    await page.getByTestId('file-input').setInputFiles(`${process.cwd()}/tests/fixtures/sample.pdf`);
+    await expect(page.getByRole('heading', { name: 'Review text' })).toBeVisible({ timeout: 20000 });
+    await setNetwork(context, offlineSwitch, true);
   });
-  await page.reload();
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-  await page.goto('./#/import?tab=file');
-  await page.getByTestId('file-input').setInputFiles(`${process.cwd()}/tests/fixtures/sample.pdf`);
-  await expect(page.getByRole('heading', { name: 'Review text' })).toBeVisible({ timeout: 20000 });
-  await context.setOffline(false);
 });

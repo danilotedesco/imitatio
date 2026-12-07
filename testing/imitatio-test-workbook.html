@@ -70,11 +70,39 @@
       <li>Export JSON after each device to keep a copy; import JSON files from other devices to combine everything here. Export CSV for a spreadsheet or for the repository (docs/VALIDATION_REPORT.md §3).</li>
     </ol>
     <p><strong>Severity:</strong> <em>Critical</em> — data loss, privacy breach, microphone left on, app unusable. <em>Major</em> — a core feature fails or misleads (wrong timing, wrong language voice, stuck practice). <em>Minor</em> — workaround exists. <em>Cosmetic</em> — appearance or wording.</p>
+    <p><strong>Short on time?</strong> Do the <a href="#smoke">10-minute smoke test</a> first on each device. Suggested order per device: <em>iPhone (Safari, then installed)</em>: S-01, smoke test, I-01–I-06, R-01–R-08, V-01–V-04, D-02, D-08, Y-01. <em>Android (Chrome, then installed)</em>: S-01, smoke test, I-01–I-06, R-01–R-08, V-01–V-04, D-02, D-08. <em>Mac (Safari and Chrome)</em>: S-01, smoke test, D-02–D-09, C-tests, X-tests, A-01.</p>
     <p class="muted">Materials: demo texts in <code>demo/texts/</code> (one file per language) and expected segmentation in <code>demo/README.md</code>.</p>
   </div>
 </header>
 
 <main>
+  <section class="card" id="smoke" aria-labelledby="smoke-h">
+    <h2 id="smoke-h">10-minute smoke test (every device)</h2>
+    <ol>
+      <li>Open Imitatio. The Home screen appears; Settings → About shows the version.</li>
+      <li>Paste three sentences in a language you know → Save and practise.</li>
+      <li>Repeat mode: the voice reads sentence 1, a countdown appears, then sentence 2 follows.</li>
+      <li>Switch to Shadow for one sentence.</li>
+      <li>Record yourself once (allow the microphone), then play "My recording". Stop: the microphone indicator goes off.</li>
+      <li>Mark one sentence "Needs practice"; open Review and find it.</li>
+      <li>Close the app completely and reopen it: the text and your place are still there.</li>
+      <li>Settings → Export complete backup: a .zip file is saved.</li>
+    </ol>
+    <p class="small">If any step fails, stop and record it as a failure in the matching test below (with severity). If all pass, continue with the P0 tests.</p>
+  </section>
+
+  <section class="card" id="guide" aria-labelledby="guide-h">
+    <h2 id="guide-h">Guide for testers (no technical knowledge needed)</h2>
+    <details><summary><strong>Opening the app</strong></summary><p>Open the address you were given in Safari (iPhone, iPad, Mac) or Chrome (Android, Windows). If it is the test version, a brown "Preview build" banner is shown at the top. Your texts and recordings stay on your device; nothing is sent anywhere.</p></details>
+    <details><summary><strong>Installing it</strong></summary><p>iPhone/iPad: Share button → Add to Home Screen. Android: Chrome ⋮ → Install app (or Add to Home screen). Mac/Windows Chrome: the install icon at the right of the address bar. The installed app works the same as the browser tab, but keeps its own copy of your data on iPhone.</p></details>
+    <details><summary><strong>Practice modes</strong></summary><p><em>Listen</em>: hear sentences only. <em>Repeat</em>: hear a sentence, then repeat it during the countdown. <em>Shadow</em>: speak along with the voice. <em>Guided</em>: listen, then repeat, then shadow each sentence. Use +5 s or Pause if the countdown is too short; the pause length is in practice settings.</p></details>
+    <details><summary><strong>Voices and accents</strong></summary><p>The voices come from your device. When you add a text you choose the language and accent (for example Portuguese — Brazil). If the app says no voice is installed, add one in your device settings (see test V-05) or import a recording instead. Latin is read by an Italian voice: it is only an approximation of Church Latin, not Classical pronunciation.</p></details>
+    <details><summary><strong>Microphone</strong></summary><p>The app asks for the microphone only when you press a recording button. Your recordings stay on the device. The app does not score your pronunciation; you compare by listening ("My recording", "Model", "Both").</p></details>
+    <details><summary><strong>Offline</strong></summary><p>After the first visit, the app works without internet (try airplane mode). Some "online" voices need internet; the app marks them.</p></details>
+    <details><summary><strong>Backups</strong></summary><p>Settings → Backups. <em>Backup without audio</em>: a small file with texts, progress and settings. <em>Complete backup</em>: a .zip that also contains your recordings and imported audio. It contains your voice, so keep it private. Restore with "Restore backup". Clearing browser data or uninstalling deletes everything, so make a backup first.</p></details>
+    <details><summary><strong>Reporting a problem</strong></summary><p>Mark the test as <em>Fail</em> below, pick a severity, and describe: what you did, what you expected, what happened. Add the device and browser (device profile) and a screenshot if you can. At the end, use <em>Export JSON</em> and send that file to the developer. Do not send recordings or backups that contain your voice unless you want to.</p></details>
+  </section>
+
   <section class="card noprint" aria-labelledby="prof-h">
     <h2 id="prof-h">Device profile</h2>
     <div class="row">
@@ -209,6 +237,16 @@ window.IMITATIO_TESTS = [
 
   // ---------------------------------------------------------------- data preservation
   {
+    id: 'I-06', priority: 'P0', area: 'Installation and offline', feature: 'Preview build is clearly separate (preview only)',
+    platforms: ['All'],
+    steps: [
+      'Open the preview address. Check the brown banner "Preview build for testing…".',
+      'Install it (Add to Home Screen / Install app). Check the name on the home screen ("Imitatio Test").',
+      'If the public Imitatio is also installed or used on this device, open it and check that the preview\'s texts do not appear there, and vice versa.',
+    ],
+    expected: 'The banner shows only in the preview. The two apps have separate names and separate libraries.',
+  },
+  {
     id: 'D-01', priority: 'P0', area: 'Data preservation', feature: 'Data survives closing and restarting',
     platforms: ['All'],
     steps: [
@@ -219,29 +257,54 @@ window.IMITATIO_TESTS = [
     expected: 'The document, the reading position, the mark (in Review) and the session (in Progress) are all still there.',
   },
   {
-    id: 'D-02', priority: 'P0', area: 'Data preservation', feature: 'Backup, delete everything, restore',
+    id: 'D-02', priority: 'P0', area: 'Data preservation', feature: 'Backup without audio: delete everything, restore',
     platforms: ['All'],
     steps: [
-      'With some documents, marks and sessions: Settings → Your data → Export backup. Note where the file is saved.',
+      'With some documents, marks and sessions: Settings → Backups → Export backup without audio. Note where the file (.json) is saved.',
       'Settings → Delete all data… → Delete everything. Check that the Library is empty.',
       'Settings → Restore backup → choose the file.',
     ],
-    expected: 'Documents, reading positions, marked segments and session history return. Recordings and imported audio do NOT return (documented limitation).',
+    expected: 'A message says how many texts, marks and sessions were restored. Documents, reading positions, marked segments, session history and settings (theme, pause) return. Recordings and imported audio do NOT return from this file (stated on screen next to the button).',
     notes: {
       iOS: 'The backup is saved through the Share/Download sheet; save it to Files. Restore by picking it from Files.',
       Android: 'The file goes to Downloads.',
     },
   },
   {
-    id: 'D-03', priority: 'P0', area: 'Data preservation', feature: 'Upgrade from version 0.1 keeps data',
+    id: 'D-08', priority: 'P0', area: 'Data preservation', feature: 'Complete backup with recordings and imported audio',
     platforms: ['All'],
     steps: [
-      'Only needed if anyone used a v0.1 build at the same address (for example a previous GitHub Pages deployment).',
-      'On a device that has v0.1 data, open v0.2 at the same address. Accept the update banner if shown.',
-      'Check My Library, reading positions and Progress.',
-      'If you also have Imitatio open in another tab, close that tab when asked.',
+      'Have at least one text with two or three recordings and one imported audio text.',
+      'Settings → Backups: read the line describing the complete backup (number of audio files, approximate size, privacy note).',
+      'Export complete backup. Note the file size (.zip) and how long it took.',
+      'Delete all data, then Restore backup → choose the .zip file.',
+      'Play a recording ("My recording") and the imported audio.',
     ],
-    expected: 'All v0.1 documents, positions, recordings and statistics are present. If another tab still runs the old version, a message asks you to close it; the update then completes without data loss. Note: after the upgrade, a v0.1 build can no longer open the data (one-way upgrade).',
+    expected: 'Export finishes with a message giving counts and size. After restore, the texts, marks, recordings and imported audio all return and play. If the device lacks space, a clear message says so and nothing is changed.',
+    notes: {
+      iOS: 'Save the .zip to Files. Note whether Safari renames it.',
+      Android: 'The file goes to Downloads.',
+    },
+  },
+  {
+    id: 'D-09', priority: 'P1', area: 'Data preservation', feature: 'Private / incognito window',
+    platforms: ['All'],
+    steps: [
+      'Open Imitatio in a private window (Safari: Private; Chrome: Incognito).',
+      'Paste a short text and practise. Try importing an audio file. Try recording.',
+    ],
+    expected: 'Text practice works. If audio cannot be stored, a plain message says private browsing does not allow it and suggests a normal window. No technical error text. Everything disappears when the private window closes (expected).',
+  },
+  {
+    id: 'D-03', priority: 'P1', area: 'Data preservation', feature: 'Upgrade from version 0.1: backup offered first',
+    platforms: ['All'],
+    steps: [
+      'Only possible where a 0.1 library exists at the same address (the public site, or the preview served first with 0.1: docs/PREVIEW.md §4).',
+      'Open 0.2 at that address. A screen "Imitatio has been updated" should appear before the app.',
+      'Choose "Save backup with N recordings" (or the backup without audio) and keep the file.',
+      'Continue to Imitatio. Check My Library, reading positions, recordings and Progress.',
+    ],
+    expected: 'The screen appears once, before any change. The backup downloads. After Continue, all 0.1 documents, positions, recordings and statistics are present. The screen does not appear again. Note: after the upgrade, a 0.1 build can no longer open the library (stated on the screen); the backup is the way back.',
   },
   {
     id: 'D-04', priority: 'P1', area: 'Data preservation', feature: 'Move a backup to another device',
@@ -331,7 +394,7 @@ window.IMITATIO_TESTS = [
     id: 'V-07', priority: 'P1', area: 'Voices and accents', feature: 'Latin approximation',
     platforms: ['All'],
     steps: ['Import demo/texts/la.md as Latin. Press play.'],
-    expected: 'An Italian voice reads it, and the app says the Italian voice is an approximation.',
+    expected: 'An Italian voice reads it, and the app says this approximates Ecclesiastical pronunciation and is not Classical pronunciation.',
   },
   {
     id: 'V-08', priority: 'P1', area: 'Voices and accents', feature: 'Speech rate',

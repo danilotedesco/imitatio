@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support';
 import { installFakeSpeech, TEXT } from './fakeSpeech';
 
 async function addText(page: Page, title = 'Test text', text = TEXT) {

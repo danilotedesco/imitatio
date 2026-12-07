@@ -84,6 +84,16 @@ window.IMITATIO_TESTS = [
 
   // ---------------------------------------------------------------- data preservation
   {
+    id: 'I-06', priority: 'P0', area: 'Installation and offline', feature: 'Preview build is clearly separate (preview only)',
+    platforms: ['All'],
+    steps: [
+      'Open the preview address. Check the brown banner "Preview build for testing…".',
+      'Install it (Add to Home Screen / Install app). Check the name on the home screen ("Imitatio Test").',
+      'If the public Imitatio is also installed or used on this device, open it and check that the preview\'s texts do not appear there, and vice versa.',
+    ],
+    expected: 'The banner shows only in the preview. The two apps have separate names and separate libraries.',
+  },
+  {
     id: 'D-01', priority: 'P0', area: 'Data preservation', feature: 'Data survives closing and restarting',
     platforms: ['All'],
     steps: [
@@ -94,29 +104,54 @@ window.IMITATIO_TESTS = [
     expected: 'The document, the reading position, the mark (in Review) and the session (in Progress) are all still there.',
   },
   {
-    id: 'D-02', priority: 'P0', area: 'Data preservation', feature: 'Backup, delete everything, restore',
+    id: 'D-02', priority: 'P0', area: 'Data preservation', feature: 'Backup without audio: delete everything, restore',
     platforms: ['All'],
     steps: [
-      'With some documents, marks and sessions: Settings → Your data → Export backup. Note where the file is saved.',
+      'With some documents, marks and sessions: Settings → Backups → Export backup without audio. Note where the file (.json) is saved.',
       'Settings → Delete all data… → Delete everything. Check that the Library is empty.',
       'Settings → Restore backup → choose the file.',
     ],
-    expected: 'Documents, reading positions, marked segments and session history return. Recordings and imported audio do NOT return (documented limitation).',
+    expected: 'A message says how many texts, marks and sessions were restored. Documents, reading positions, marked segments, session history and settings (theme, pause) return. Recordings and imported audio do NOT return from this file (stated on screen next to the button).',
     notes: {
       iOS: 'The backup is saved through the Share/Download sheet; save it to Files. Restore by picking it from Files.',
       Android: 'The file goes to Downloads.',
     },
   },
   {
-    id: 'D-03', priority: 'P0', area: 'Data preservation', feature: 'Upgrade from version 0.1 keeps data',
+    id: 'D-08', priority: 'P0', area: 'Data preservation', feature: 'Complete backup with recordings and imported audio',
     platforms: ['All'],
     steps: [
-      'Only needed if anyone used a v0.1 build at the same address (for example a previous GitHub Pages deployment).',
-      'On a device that has v0.1 data, open v0.2 at the same address. Accept the update banner if shown.',
-      'Check My Library, reading positions and Progress.',
-      'If you also have Imitatio open in another tab, close that tab when asked.',
+      'Have at least one text with two or three recordings and one imported audio text.',
+      'Settings → Backups: read the line describing the complete backup (number of audio files, approximate size, privacy note).',
+      'Export complete backup. Note the file size (.zip) and how long it took.',
+      'Delete all data, then Restore backup → choose the .zip file.',
+      'Play a recording ("My recording") and the imported audio.',
     ],
-    expected: 'All v0.1 documents, positions, recordings and statistics are present. If another tab still runs the old version, a message asks you to close it; the update then completes without data loss. Note: after the upgrade, a v0.1 build can no longer open the data (one-way upgrade).',
+    expected: 'Export finishes with a message giving counts and size. After restore, the texts, marks, recordings and imported audio all return and play. If the device lacks space, a clear message says so and nothing is changed.',
+    notes: {
+      iOS: 'Save the .zip to Files. Note whether Safari renames it.',
+      Android: 'The file goes to Downloads.',
+    },
+  },
+  {
+    id: 'D-09', priority: 'P1', area: 'Data preservation', feature: 'Private / incognito window',
+    platforms: ['All'],
+    steps: [
+      'Open Imitatio in a private window (Safari: Private; Chrome: Incognito).',
+      'Paste a short text and practise. Try importing an audio file. Try recording.',
+    ],
+    expected: 'Text practice works. If audio cannot be stored, a plain message says private browsing does not allow it and suggests a normal window. No technical error text. Everything disappears when the private window closes (expected).',
+  },
+  {
+    id: 'D-03', priority: 'P1', area: 'Data preservation', feature: 'Upgrade from version 0.1: backup offered first',
+    platforms: ['All'],
+    steps: [
+      'Only possible where a 0.1 library exists at the same address (the public site, or the preview served first with 0.1: docs/PREVIEW.md §4).',
+      'Open 0.2 at that address. A screen "Imitatio has been updated" should appear before the app.',
+      'Choose "Save backup with N recordings" (or the backup without audio) and keep the file.',
+      'Continue to Imitatio. Check My Library, reading positions, recordings and Progress.',
+    ],
+    expected: 'The screen appears once, before any change. The backup downloads. After Continue, all 0.1 documents, positions, recordings and statistics are present. The screen does not appear again. Note: after the upgrade, a 0.1 build can no longer open the library (stated on the screen); the backup is the way back.',
   },
   {
     id: 'D-04', priority: 'P1', area: 'Data preservation', feature: 'Move a backup to another device',
@@ -206,7 +241,7 @@ window.IMITATIO_TESTS = [
     id: 'V-07', priority: 'P1', area: 'Voices and accents', feature: 'Latin approximation',
     platforms: ['All'],
     steps: ['Import demo/texts/la.md as Latin. Press play.'],
-    expected: 'An Italian voice reads it, and the app says the Italian voice is an approximation.',
+    expected: 'An Italian voice reads it, and the app says this approximates Ecclesiastical pronunciation and is not Classical pronunciation.',
   },
   {
     id: 'V-08', priority: 'P1', area: 'Voices and accents', feature: 'Speech rate',

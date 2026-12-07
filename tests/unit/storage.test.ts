@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as store from '../../src/storage/db';
 import { newReviewItem } from '../../src/core/review';
 
@@ -60,8 +60,8 @@ describe('upgrade blocked by another tab', () => {
     let notified = 0;
     const off = store.onDatabaseBlocked(() => notified++);
     const listing = store.listDocs(); // v0.1 tab still open, without a "versionchange" handler
-    await new Promise((r) => setTimeout(r, 20));
-    expect(store.isDatabaseBlocked()).toBe(true);
+    // Wait for the "blocked" event instead of a fixed delay, which could be too short on a busy machine.
+    await vi.waitFor(() => expect(store.isDatabaseBlocked()).toBe(true), { timeout: 2000, interval: 5 });
     v1.close(); // the learner closes the old tab
     expect((await listing).map((d) => d.id)).toEqual(['d1']);
     expect(store.isDatabaseBlocked()).toBe(false);
@@ -108,7 +108,7 @@ describe('backup and restore', () => {
     await store.addStats({ listenMs: 1000, plays: 3 }, '2026-12-06');
     await store.putReview(newReviewItem('d1', { id: 'x', text: 'Hello there.' }, 'en-GB', 'needs', '2026-12-06'));
     const backup = JSON.parse(JSON.stringify(await store.exportBackup('0.2.0')));
-    expect(backup.version).toBe(2);
+    expect(backup.version).toBe(3);
     expect(JSON.stringify(backup)).not.toContain('blob');
     await store.deleteEverything();
     expect(await store.importBackup(backup)).toEqual({ docs: 1, review: 1, sessions: 0 });

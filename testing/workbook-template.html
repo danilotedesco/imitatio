@@ -70,11 +70,39 @@
       <li>Export JSON after each device to keep a copy; import JSON files from other devices to combine everything here. Export CSV for a spreadsheet or for the repository (docs/VALIDATION_REPORT.md §3).</li>
     </ol>
     <p><strong>Severity:</strong> <em>Critical</em> — data loss, privacy breach, microphone left on, app unusable. <em>Major</em> — a core feature fails or misleads (wrong timing, wrong language voice, stuck practice). <em>Minor</em> — workaround exists. <em>Cosmetic</em> — appearance or wording.</p>
+    <p><strong>Short on time?</strong> Do the <a href="#smoke">10-minute smoke test</a> first on each device. Suggested order per device: <em>iPhone (Safari, then installed)</em>: S-01, smoke test, I-01–I-06, R-01–R-08, V-01–V-04, D-02, D-08, Y-01. <em>Android (Chrome, then installed)</em>: S-01, smoke test, I-01–I-06, R-01–R-08, V-01–V-04, D-02, D-08. <em>Mac (Safari and Chrome)</em>: S-01, smoke test, D-02–D-09, C-tests, X-tests, A-01.</p>
     <p class="muted">Materials: demo texts in <code>demo/texts/</code> (one file per language) and expected segmentation in <code>demo/README.md</code>.</p>
   </div>
 </header>
 
 <main>
+  <section class="card" id="smoke" aria-labelledby="smoke-h">
+    <h2 id="smoke-h">10-minute smoke test (every device)</h2>
+    <ol>
+      <li>Open Imitatio. The Home screen appears; Settings → About shows the version.</li>
+      <li>Paste three sentences in a language you know → Save and practise.</li>
+      <li>Repeat mode: the voice reads sentence 1, a countdown appears, then sentence 2 follows.</li>
+      <li>Switch to Shadow for one sentence.</li>
+      <li>Record yourself once (allow the microphone), then play "My recording". Stop: the microphone indicator goes off.</li>
+      <li>Mark one sentence "Needs practice"; open Review and find it.</li>
+      <li>Close the app completely and reopen it: the text and your place are still there.</li>
+      <li>Settings → Export complete backup: a .zip file is saved.</li>
+    </ol>
+    <p class="small">If any step fails, stop and record it as a failure in the matching test below (with severity). If all pass, continue with the P0 tests.</p>
+  </section>
+
+  <section class="card" id="guide" aria-labelledby="guide-h">
+    <h2 id="guide-h">Guide for testers (no technical knowledge needed)</h2>
+    <details><summary><strong>Opening the app</strong></summary><p>Open the address you were given in Safari (iPhone, iPad, Mac) or Chrome (Android, Windows). If it is the test version, a brown "Preview build" banner is shown at the top. Your texts and recordings stay on your device; nothing is sent anywhere.</p></details>
+    <details><summary><strong>Installing it</strong></summary><p>iPhone/iPad: Share button → Add to Home Screen. Android: Chrome ⋮ → Install app (or Add to Home screen). Mac/Windows Chrome: the install icon at the right of the address bar. The installed app works the same as the browser tab, but keeps its own copy of your data on iPhone.</p></details>
+    <details><summary><strong>Practice modes</strong></summary><p><em>Listen</em>: hear sentences only. <em>Repeat</em>: hear a sentence, then repeat it during the countdown. <em>Shadow</em>: speak along with the voice. <em>Guided</em>: listen, then repeat, then shadow each sentence. Use +5 s or Pause if the countdown is too short; the pause length is in practice settings.</p></details>
+    <details><summary><strong>Voices and accents</strong></summary><p>The voices come from your device. When you add a text you choose the language and accent (for example Portuguese — Brazil). If the app says no voice is installed, add one in your device settings (see test V-05) or import a recording instead. Latin is read by an Italian voice: it is only an approximation of Church Latin, not Classical pronunciation.</p></details>
+    <details><summary><strong>Microphone</strong></summary><p>The app asks for the microphone only when you press a recording button. Your recordings stay on the device. The app does not score your pronunciation; you compare by listening ("My recording", "Model", "Both").</p></details>
+    <details><summary><strong>Offline</strong></summary><p>After the first visit, the app works without internet (try airplane mode). Some "online" voices need internet; the app marks them.</p></details>
+    <details><summary><strong>Backups</strong></summary><p>Settings → Backups. <em>Backup without audio</em>: a small file with texts, progress and settings. <em>Complete backup</em>: a .zip that also contains your recordings and imported audio. It contains your voice, so keep it private. Restore with "Restore backup". Clearing browser data or uninstalling deletes everything, so make a backup first.</p></details>
+    <details><summary><strong>Reporting a problem</strong></summary><p>Mark the test as <em>Fail</em> below, pick a severity, and describe: what you did, what you expected, what happened. Add the device and browser (device profile) and a screenshot if you can. At the end, use <em>Export JSON</em> and send that file to the developer. Do not send recordings or backups that contain your voice unless you want to.</p></details>
+  </section>
+
   <section class="card noprint" aria-labelledby="prof-h">
     <h2 id="prof-h">Device profile</h2>
     <div class="row">

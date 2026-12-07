@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support';
 import { installFakeSpeech, TEXT } from './fakeSpeech';
 
 /** v0.2 screens on a phone viewport (Pixel 7): nothing may scroll horizontally. */
