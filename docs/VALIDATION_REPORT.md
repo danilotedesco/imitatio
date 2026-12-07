@@ -4,14 +4,114 @@ Only validation that has actually been carried out is reported here. What has no
 
 | Area | Status |
 |---|---|
-| Technical: automated tests in Chrome (engine level) | **Completed** for v0.2.0 (details below) |
-| Technical: other browser engines (Firefox, WebKit/Safari) | **Outstanding**: not executed |
-| Technical: physical devices (iPhone, iPad, Android, Windows, Mac Safari) | **Outstanding**: not executed |
+| Technical: automated tests in Chrome (engine level) | **Completed** for v0.2.0 release candidate 2 (§0) |
+| Technical: other browser engines (Firefox, WebKit) | **Partly completed**: automated runs in Firefox 131 and WebKit 18.0 (Playwright 1.48) with every failure classified (§0.3). This is **not** testing in Safari or on an iPhone |
+| Technical: upgrade from 0.1, blocked tab, rollback | **Completed in desktop Chrome** (§0.4). Not tested on a phone |
+| Technical: physical devices (iPhone, iPad, Android, Windows, Mac Safari) | **Outstanding**: not executed. Workbook ready (`testing/imitatio-test-workbook.html`) |
 | Real voices and real microphones | **Outstanding**: not executed |
 | Accessibility | **Partly completed**: automated checks only; no screen-reader session |
 | Expert pedagogical review | **Outstanding**: not started |
 | Usability evaluation | **Outstanding**: not started |
 | Educational effectiveness | **Outstanding**: no study conducted; **Imitatio's effectiveness is not validated** |
+
+---
+
+## 0. Pre-release validation, release candidate 2 (6 December 2026)
+
+This section records the pre-release review. §1 below is the earlier v0.2.0 validation and is kept unchanged as a record.
+
+**Evidence types used here:**
+- **Automated, simulated:** fake speech engine; Chrome's or Firefox's fake microphone.
+- **Automated, real browser function:** IndexedDB, service worker, offline cache, real `<audio>` playback.
+- **Physical device:** none. Nothing in this section was tested on a phone, a tablet or with a real voice or microphone.
+
+### 0.1 Environment
+
+| Item | Value |
+|---|---|
+| OS | macOS 12.7.6 (x86_64) |
+| Node / npm | 24.13.0 / 11.6.2 |
+| Chrome runs | Playwright 1.65.2 with system Google Chrome 150.0.7871.125 |
+| Firefox and WebKit runs | Playwright **1.48.2** in a separate temporary folder (`testing/cross-engine/run.sh`). Playwright 1.65 has no browser builds for macOS 12. Firefox 131.0; WebKit 18.0 (Playwright build 2009) |
+| Coverage | `@vitest/coverage-v8` 5.1.2 (exact version, development only) |
+
+### 0.2 Commands and results (final runs)
+
+| Command | Result |
+|---|---|
+| `npm run typecheck` | ✅ no errors |
+| `npm test` | ✅ 178 passed / 0 failed (14 files). See the note below on one unreproduced failure |
+| `npm run build` | ✅ main chunk 390.14 kB (122.48 kB gzip); precache 21 entries (2616.99 KiB); same chunk-size warning as before (pdf.js) |
+| `npx playwright test` (Chrome, desktop and mobile projects) | ✅ 37 passed, 1 skipped (screenshot generator), 0 failed |
+| `npm run test:coverage` | 38.2% statements, 32.7% branches, 27.8% functions, 39.8% lines overall. By area: `core` 93.1%, `extract` 83.2%, `storage` 73.2%, `audio` 30%, `ui` 0% (the UI is covered by e2e, which this tool does not measure) |
+| `npm audit` | 4 moderate, unchanged (build-time only; see §1) |
+
+**Unreproduced unit failure.** In one run of `npm test`, made right after the build and the full e2e run, 1 of 178 tests failed. The output of that run was not kept, so the test is not known. It did not recur in 16 further runs, including 6 run three at a time in parallel. Treat it as a possible timing-sensitive test. If it appears again, record the test name and output in KNOWN_ISSUES.md.
+
+New tests added in this review (each was confirmed to **fail on the previous code** before the fix):
+- `tests/unit/recorder.test.ts`: microphone lifecycle, permission pending during close, concurrent opens, playback listeners.
+- `tests/unit/engine.test.ts`: microphone opening race against pause.
+- `tests/unit/storage.test.ts`: upgrade blocked by another tab.
+- `tests/unit/demo-materials.test.ts`: segmentation of all ten demo files.
+- `tests/e2e/learning.spec.ts`: skip link and focus; a recording that cannot be stored.
+
+### 0.3 Cross-engine automated runs
+
+Run with `testing/cross-engine/run.sh` and the same test files as Chrome. The `mobile.spec.ts` file runs only in the iPhone-sized project.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| Firefox 131, 1280 × 860 | 33 | 1 | 1 |
+| WebKit 18.0, 1280 × 860 | 23 | 11 | 1 |
+| WebKit 18.0, 1280 × 1600 | 25 | 9 | 1 |
+| WebKit 18.0, iPhone 13 emulation | 2 | 1 | 0 |
+
+**Classification of every failure**:
+
+| Failure | Engines | Cause | Kind |
+|---|---|---|---|
+| Offline reload ("new screens open offline") | Firefox, WebKit, WebKit iPhone | Playwright's offline emulation makes the reload itself fail (`NS_ERROR_OFFLINE`; "WebKit encountered an internal error"). With the server actually stopped, reload, About, Library with a stored text, and Review all opened from the cache in Chrome, Firefox and WebKit | Automation limitation; offline works |
+| Recording tests (guided routine, shadowing with recording, microphone released on pause, recording that cannot be stored) | WebKit | WebKit automation has no fake microphone: `getUserMedia` never resolves | Automation limitation. **Needs a physical device** (workbook R-01 to R-05) |
+| Denied microphone permission | WebKit | **Test harness defect, now fixed.** WebKit can discard the `navigator.mediaDevices` object when no script holds it, losing the test's replacement `getUserMedia`. The helper now keeps a reference. Re-run alone afterwards: passed | Test fixed; no app defect |
+| Skip link and keyboard tests | WebKit | By default Safari's Tab key moves only between form controls, not links (Option-Tab reaches links, or turn on "Press Tab to highlight each item") | Browser default; documented in KNOWN_ISSUES |
+| Import of an audio file | WebKit | Playwright's WebKit contexts are ephemeral and refuse Blobs in IndexedDB, as in Safari private browsing. The app shows an error | Real browser behaviour, already handled. Normal Safari needs a device check (workbook A-01) |
+| Imports missed the first click (860-px viewport only) | WebKit | Synthetic-input artifact: in the trace, mousedown and mouseup had the same `clientY` but different `pageY`. Gone with a 1600-px viewport | Automation artifact |
+
+The WebKit runs above were made before the harness fix, so the table counts the denied-permission test as failed. No full WebKit run was repeated after the fix.
+
+**What this does not show.** WebKit on macOS under Playwright is not Safari on an iPhone. It cannot show iOS audio-session behaviour, screen-lock interruptions, the installed home-screen app, real voices or the microphone indicator.
+
+### 0.4 Upgrade, blocked tab and rollback (real Chrome, desktop)
+
+Version 0.1 was built from commit 0261cf3 and served on the same origin as 0.2, with a profile containing a text, progress, a recording and statistics.
+
+| Scenario | Result |
+|---|---|
+| 0.1 open, 0.2 deployed (prompt-type service worker) | 0.1 kept running until all its windows were closed; then 0.2 loaded |
+| Data after the upgrade | Text, position, recording and statistics preserved (database v1 → v2) |
+| A 0.1 tab still open while 0.2 opens | Before: 0.2 waited without explanation. **Fixed**: 0.2 now shows "Imitatio is open in another tab or window with an older version…", which disappears when that tab closes, and the library then opens |
+| Rollback: 0.1 served again after the upgrade | 0.1 shows "Your library could not be opened: The requested version (1) is less than the existing version (2)". Data is not lost but is unusable in 0.1. **Rollback is not supported**; fixes must be shipped as newer versions (KNOWN_ISSUES) |
+
+### 0.5 Defects found and fixed in this review
+
+| Defect | Found by | Fix | Evidence |
+|---|---|---|---|
+| Pausing while the microphone permission prompt was open could leave the microphone on | Code review | Recorder generation check; stream released if closed meanwhile | Unit tests (fail before, pass after) |
+| An old tab blocking the database upgrade left the app waiting silently | Real-Chrome upgrade test | Blocked notice; the open is retried when it fails | Unit + manual Chrome run |
+| A recording that could not be stored (private browsing, full storage) was lost and the app said it was saved | WebKit run (Blob refusal) | Recording kept for the page; clear message | e2e (fails before, passes after) |
+| Clicking anywhere moved keyboard focus to the main area in WebKit, and the skip link left focus on a non-focusable element | WebKit run | Skip link makes the main area focusable only for that jump | e2e |
+| Abbreviations: "chap.", sentence-final "etc./a.m./p.m./ecc./usw.", German "str." before a number, German years after "als" | Demo-text segmentation tests | Rules added | Unit tests |
+| Playback listener and object URL not always cleaned up | Code review | Single clean-up path | Unit test |
+
+### 0.6 Demo materials
+
+`demo/texts/` holds ten files, one per language option, with seven sections each. The unit test checks for every file:
+- the language is detected;
+- no segment at any level is empty;
+- every sentence ends with punctuation;
+- the specific sentences listed in `demo/README.md` are segmented as expected.
+
+The texts have **not** been reviewed by native speakers, and they have **not** been read by real voices.
 
 ---
 
@@ -170,11 +270,11 @@ Not measured:
 | Expert review (checklist in VALIDATION_PLAN.md §2) | Not started |
 | Usability pilot with SUS (§3) | Not started |
 | Educational effectiveness study (§4) | Proposal only; not conducted, not approved |
-| Literature verification | Metadata (Crossref/DataCite) for all references; abstracts for most. **No full texts read.** See SCIENTIFIC_FOUNDATIONS.md §1 and §8 |
+| Literature verification | Metadata for all references; abstracts for most. Five read in full text or an author version (6 December 2026); 13 still to obtain. See [REFERENCE_ACQUISITION.md](REFERENCE_ACQUISITION.md) and SCIENTIFIC_FOUNDATIONS.md §1 |
 
 ## 3. Manual and device testing log
 
-No manual device tests have been recorded yet. Use [MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md) and add rows here.
+No manual device tests have been recorded yet. Use the workbook (`testing/imitatio-test-workbook.html`; export its CSV) and add one summary row per device here.
 
 | Date | Device / OS | Browser | Sections tested | Result | Tester | Notes |
 |---|---|---|---|---|---|---|

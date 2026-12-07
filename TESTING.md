@@ -7,7 +7,11 @@ npm run typecheck                     # TypeScript, no emit
 npm test                              # unit tests
 npm run build && npm run test:e2e     # end-to-end (Chrome; desktop + mobile projects)
 SCREENSHOTS=/tmp/shots npx playwright test screens --project desktop   # optional screenshots for visual review
+npm run test:coverage                 # unit tests with a coverage report (coverage/index.html)
+testing/cross-engine/run.sh firefox webkit webkit-tall webkit-iphone   # same e2e tests in Firefox and WebKit (Playwright 1.48 in a temporary folder; needs a prior build)
 ```
+
+Human testing on real devices: open `testing/imitatio-test-workbook.html` in any browser (no server needed). Demo texts for each language are in `demo/texts/`.
 
 ## Automated tests
 
@@ -83,8 +87,10 @@ Speech is replaced by a deterministic fake engine that "speaks" for a time propo
 | 2026-12-06 | 0.1.0 | 54/54 ✅ | 20/20 ✅ | Linux, Chrome for Testing 158, Node 22 |
 | 2026-12-06 | 0.1.0 (baseline re-run) | 54/54 ✅ | 20 ✅, 1 skipped (screenshots) | macOS 12.7.6, Chrome 150, Node 24.13 |
 | 2026-12-06 | 0.2.0 | 147/147 ✅ | 35 ✅, 1 skipped (screenshots) | macOS 12.7.6, Chrome 150, Node 24.13; details in docs/VALIDATION_REPORT.md |
+| 2026-12-06 | 0.2.0 RC2 (pre-release review) | 178/178 ✅ | 37 ✅, 1 skipped (screenshots) | Chrome 150. One unit run showed 1 unreproduced failure (VALIDATION_REPORT §0.2). Coverage: 38% statements overall, `core` 93% |
+| 2026-12-06 | 0.2.0 RC2, other engines | — | Firefox 131: 33 ✅ 1 ✘; WebKit 18.0 (1280×1600): 25 ✅ 9 ✘; WebKit iPhone emulation: 2 ✅ 1 ✘ | Playwright 1.48. Every failure classified in VALIDATION_REPORT §0.3: automation limits, one test-harness defect (fixed), one real private-storage behaviour (handled) |
 
-Not executed: Firefox and WebKit engines, physical devices, real voices and microphones, screen readers, coverage measurement.
+Not executed: physical devices, Safari on iOS or macOS, real voices and microphones, screen readers.
 
 ## Manual device checklist (needs real hardware)
 

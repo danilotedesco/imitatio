@@ -4,6 +4,26 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## [0.2.0] — 2026-12-06 — Research-informed practice
 
+### Pre-release validation (release candidate 2, not yet released)
+- **Fixed:**
+  - pausing while the microphone was still opening could leave it open and recording;
+  - a recording that the browser refuses to store (full storage, Safari private browsing) was lost silently; it now stays playable on the page and the learner is told;
+  - an abort listener leaked after "Mine" / "Both" playback.
+- **Fixed, sentence splitting:**
+  - "chap." is an abbreviation;
+  - a new sentence starts after "a.m.", "p.m.", "etc.", "ecc." or "usw." when the next word is capitalised;
+  - German street abbreviations ("Goethestr. 12");
+  - four-digit years are no longer read as German ordinals.
+- **Added:**
+  - a message when an older Imitatio tab blocks the database upgrade (previously the app waited silently);
+  - multilingual demonstration texts (demo/);
+  - an interactive manual test workbook (testing/);
+  - unit coverage (`npm run test:coverage`).
+- Test helper: the microphone instrumentation in the e2e tests keeps a reference to `navigator.mediaDevices`, so its replacement `getUserMedia` also holds in WebKit.
+- **Changed:** `<main>` is focusable only while the skip link moves focus to it.
+- **Docs:** technical assessment, release readiness, reference acquisition table; five references verified against full texts; decisions D7–D9.
+
+
 ### Added
 - **Guided practice:** an optional eight-step routine over a paragraph or section (listen, read along, repeat, shadow slower, shadow, record yourself, listen back, mark). Beginner, Intermediate, Advanced and Custom presets are starting points, not levels; each step can be skipped, reordered or adjusted.
 - **Review:** mark segments as *Needs practice*, *Getting comfortable* or *Comfortable*; marked segments return after 1, 3, 7, 14 or 30 days. Review screen with filters, "Review today", "Postpone a day" and removal; review sessions play only due segments.

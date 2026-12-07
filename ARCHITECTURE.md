@@ -50,7 +50,8 @@ Robustness rules (v0.2):
 - every run has an id and an `AbortController`; continuations from an older run are ignored, and starting a run aborts the previous one, so there are never two playbacks at once;
 - a timed step can be extended (`extend(ms)`, the "+5 s" button) or ended (`continue()`), including while paused;
 - changing settings while paused rebuilds the step plan from the start of the current segment;
-- the recorder is released (microphone off) whenever the engine pauses, stops or finishes.
+- the recorder is released (microphone off) whenever the engine pauses, stops or finishes;
+- a microphone request still pending when the recorder is closed is cancelled, and a stream that arrives later is stopped at once (`MicRecorder` generation counter); the engine also cancels a recorder that finishes starting after its run was replaced.
 
 Guided practice (`src/core/guided.ts`) derives ordinary engine settings for each step of a routine, so it adds no second engine. Review sessions feed the engine only the due segments.
 
@@ -84,7 +85,7 @@ legacy/           The original v1 application, unchanged
 | `sessions` *(v2)* | id | one practice session: modes, measured times, counts, settings, app version, optional reflection |
 | `media` *(v2)* | docId | imported audio file (Blob) |
 
-**Migration.** The upgrade runs by `oldVersion` and only *adds* stores, so v1 data is kept unchanged (unit test with fake IndexedDB). An open older tab is asked to close its connection (`blocking`) so the upgrade is not stuck. Deleting a document also deletes its recordings, progress, review items and media.
+**Migration.** The upgrade runs by `oldVersion` and only *adds* stores, so v1 data is kept unchanged (unit test with fake IndexedDB). An open 0.2 tab closes its connection when another tab needs to upgrade (`blocking`). Version 0.1 has no such handler, so an open 0.1 tab blocks the upgrade until it is closed. The new tab then shows "Imitatio is open in another tab…" (`blocked` → `onDatabaseBlocked`) instead of waiting silently; tested in real Chrome. A downgrade is impossible: a 0.1 build cannot open a version-2 database, so releases must fix forward. Deleting a document also deletes its recordings, progress, review items and media.
 
 Document text is plain text with two conventions: lines starting with `# ` are chapter titles, and a paragraph `target || prompt` is a prompt/response pair (from CSV). Segment ids are hashes of their text, so progress survives re-segmentation and small edits elsewhere.
 
@@ -108,7 +109,7 @@ Heavy libraries (pdf.js, mammoth, papaparse) are loaded only when a file of that
 ## 7. Privacy and security
 
 - No server, analytics, cookies or accounts. Files are read in the browser and never uploaded.
-- The microphone opens only when the user turns on recording or presses Record, and is released on pause, stop and finish; recordings stay in IndexedDB and can be deleted per segment or all at once.
+- The microphone opens only when the user turns on recording or presses Record, and is released on pause, stop and finish; recordings stay in IndexedDB and can be deleted per segment or all at once. If the browser refuses to store a recording (full storage; Safari private browsing cannot store audio Blobs), the take stays playable on the page and the learner is told it was not saved.
 - Imported text is rendered as text (React escaping); no imported HTML is inserted into the page. CSV exports guard against spreadsheet formula injection.
 - Voices the browser reports with `localService: false` are remote: the text is sent to the browser or system vendor. The voice picker and Settings label them "online"; Imitatio cannot verify what a vendor does with the text, and makes no unconditional offline or privacy claim for them.
 - The service worker uses an update prompt rather than automatic activation, so a new version never reloads the page during practice.

@@ -78,11 +78,14 @@ To open it on your phone from your computer during development, run `npm run dev
 ## Tests
 
 ```bash
-npm test             # unit tests (Vitest)
+npm test                 # unit tests (Vitest)
+npm run test:coverage    # unit tests with a coverage report (coverage/index.html)
 npm run build && npm run test:e2e   # browser tests (Playwright; uses Chrome)
 ```
 
-The first Playwright run may need `npx playwright install chromium` (or set `CHROME_PATH` to a Chrome binary). See [TESTING.md](TESTING.md) for what is covered and the manual device checklist.
+The first Playwright run may need `npx playwright install chromium` (or set `CHROME_PATH` to a Chrome binary). See [TESTING.md](TESTING.md) for what is covered, and for running the suite in WebKit and Firefox.
+
+**Testing on real devices:** open `testing/imitatio-test-workbook.html` in a browser. It is an interactive checklist that saves results locally and exports CSV or JSON. Practice texts in every supported language are in [`demo/`](demo/).
 
 ## Deploy (static hosting; nothing runs on a server)
 
@@ -112,6 +115,11 @@ Deployment makes the app public; it is not done without the owner's approval (se
 | [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) | Validation actually completed so far |
 | [docs/MANUAL_TEST_CHECKLIST.md](docs/MANUAL_TEST_CHECKLIST.md) | Step-by-step checks for real devices, voices and microphones |
 | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Variables in the activity export |
+| [docs/TECHNICAL_ASSESSMENT.md](docs/TECHNICAL_ASSESSMENT.md) | Pre-release technical review: findings, fixes, remaining risks |
+| [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) | Release gates: experimental release vs effectiveness claims |
+| [docs/REFERENCE_ACQUISITION.md](docs/REFERENCE_ACQUISITION.md) | Publications still to obtain, open-access copies, claims to check |
+| [testing/imitatio-test-workbook.html](testing/imitatio-test-workbook.html) | Interactive manual test workbook (64 tests by priority) |
+| [demo/](demo/) | Practice and test texts in all supported languages |
 
 ## Project structure
 

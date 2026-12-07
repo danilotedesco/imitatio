@@ -44,13 +44,16 @@ Goal: align the practice workflow with the pronunciation and L2 literature, hard
 | 7 | Human audio import with manual segmentation | Unit + e2e (generated WAV, real `<audio>`) | ✅ (manual segmentation only) |
 | 8 | Optional reflection; measured vs estimated progress; no scores | e2e | ✅ |
 | 9 | User-initiated, text-free activity export with data dictionary | Unit + e2e | ✅ |
-| 10 | IndexedDB v1 → v2 migration preserves data; backup v2 with v1 import | Unit (fake IndexedDB) + e2e restore | ✅ |
+| 10 | IndexedDB v1 → v2 migration preserves data; backup v2 with v1 import | Unit (fake IndexedDB) + e2e restore + real-Chrome upgrade from a 0.1 build | ✅ |
 | 11 | Voice labelling (online, other accent); no silent substitution | Unit + e2e | ✅ |
-| 12 | In-app "Learning methods and scientific foundations"; docs with verified references | Review of text; Crossref check of DOIs | ✅ (references at metadata/abstract level) |
+| 12 | In-app "Learning methods and scientific foundations"; docs with verified references | Review of text; Crossref check of DOIs; open-access full texts | ✅ (5 of 18 at full-text level; docs/REFERENCE_ACQUISITION.md) |
 | 13 | Works offline and under `/imitatio/` | e2e offline; local sub-path check | ✅ |
 | 14 | Phone layout of new screens | e2e (no horizontal scroll) | ✅ |
-| 15 | Real devices, real voices and microphones | docs/MANUAL_TEST_CHECKLIST.md | ⏳ your testing |
-| 16 | Expert review and usability pilot | docs/VALIDATION_PLAN.md | ⏳ |
+| 15 | Real devices, real voices and microphones | testing/imitatio-test-workbook.html (P0 = release gate) | ⏳ your testing |
+| 15a | Other browser engines | Playwright WebKit and Firefox runs (docs/VALIDATION_REPORT.md §0.3) | ✅ run; failures classified (automation limits, one test-harness fix; app defects found were fixed). Not Safari on a device |
+| 16 | Expert review and usability pilot | docs/VALIDATION_PLAN.md; decision D9 | ⏳ |
+
+Release gates (experimental release vs effectiveness claims): docs/RELEASE_READINESS.md.
 
 ## Phase 2 — Personal learning environment ⏳
 

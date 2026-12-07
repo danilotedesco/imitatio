@@ -24,7 +24,7 @@
 - **Word .doc** (old binary format) is not supported; save as .docx.
 - **Imported audio** (MP3, M4A, WAV, OGG, Opus, WebM, FLAC, as supported by the browser; up to 300 MB per file) must be split by hand; there is no automatic transcription or text–audio alignment. Imported audio is **not included in backups**; after restoring on another device, audio documents need their file imported again.
 - **Citation removal** (opt-in, previewed) can also remove a parenthesis that looks like a citation, e.g. "(Paris, 2020)". Check the preview.
-- **Abbreviations at a sentence end** (e.g. "at 5 p.m. Then …") do not split; the two sentences are practised as one segment.
+- **Abbreviations at a sentence end.** After "a.m.", "p.m.", "etc.", "ecc." and "usw.", a capitalised word starts a new segment, so a proper noun right after them ("at 9 a.m. Monday") is split off. Other abbreviations at the very end of a sentence (for example "… Smith & Co. The …") do not split, and the two sentences are practised as one segment. Two sentences inside one quotation are split into two segments.
 - **One language per document.** Mixed-language texts are read with one voice.
 - Language detection is a simple stop-word guess; always check the selected language.
 
@@ -38,6 +38,7 @@
 
 ## Storage
 
+- **Private browsing:** Safari's private windows cannot store audio. Imported audio fails with a message, and a recording made during practice can be played until you leave the page but is not saved (the app says so). Texts and progress work, but a private window's data disappears when it is closed.
 - Data lives in this browser on this device. Different browsers (or a private window) do not share data, and there is no sync between devices yet.
 - Browsers may clear site data under storage pressure; Safari may clear data of sites not used for weeks unless the app is installed to the home screen. The app requests persistent storage; export a backup regularly (Settings → Your data).
 
@@ -49,16 +50,25 @@ Dictation mode, bookmarks, vocabulary notes, word-level highlighting, speech rec
 
 - Imitatio's educational effectiveness has **not** been studied. Its methods have research support with limitations (docs/SCIENTIFIC_FOUNDATIONS.md); defaults such as pause formula, presets and review intervals are design choices.
 - No expert pedagogical review or usability evaluation has been carried out yet (docs/VALIDATION_PLAN.md).
-- Literature verification is at metadata/abstract level; no full texts were available.
+- Literature verification: 5 of 18 references checked against full texts or author versions; the others at metadata or abstract level (docs/REFERENCE_ACQUISITION.md).
 
 ## Data upgrade
 
-- Opening 0.2.0 upgrades the browser database to version 2 (new stores added; existing data kept). An older 0.1 build cannot open the upgraded database afterwards.
+- Opening 0.2.0 upgrades the browser database to version 2 (new stores added; existing data kept; tested in Chrome with real 0.1 data).
+- If Imitatio 0.1 is still open in another tab or window, the upgrade waits and the app says so; it completes when that tab is closed.
+- An installed 0.1 keeps running 0.1 until all its windows are closed once; the next start runs 0.2.
+- **No rollback:** a 0.1 build cannot open the upgraded database ("Your library could not be opened"). The data is intact but only a version 0.2 or later can open it, so problems after release must be fixed with a new version, not by redeploying 0.1.
 
 ## Testing gaps
 
-- Automated tests use a simulated speech engine (deterministic timing) and Chrome's fake microphone. Real voices, real microphones, iOS Safari, Android Chrome, Firefox, WebKit and Windows have not been tested yet; see docs/MANUAL_TEST_CHECKLIST.md.
+- **No physical-device testing yet.** Real voices, real microphones, the OS microphone indicator, installation, screen lock and interruptions are covered only by the manual workbook (`testing/imitatio-test-workbook.html`).
+- Automated browser tests use a simulated speech engine and Chrome's fake microphone. The same suite was also run in WebKit and Firefox builds for macOS (Playwright 1.48). That is not Safari on iPhone or iPad. WebKit automation cannot test recording (no fake microphone), and neither engine can reload under Playwright's offline emulation; offline was instead checked by stopping the server (docs/VALIDATION_REPORT.md §0.3).
+- One run of the unit suite (right after a full e2e run) showed one failed test out of 178. The test name was not captured, and it did not recur in 16 further runs. If a unit test fails intermittently, record its name and output here (docs/VALIDATION_REPORT.md §0.2).
 - No screen-reader session has been run; accessibility is checked automatically only.
-- Test coverage is not measured.
+- Unit coverage is measured (`npm run test:coverage`): about 38% of statements overall and 93% in `src/core`. Screens are covered by the end-to-end tests, which coverage does not count.
 - `npm audit` reports 4 moderate findings in build-time dependencies (not shipped to users); the forced fix would be a breaking downgrade and was not applied.
 - The production build warns about the pdf.js chunk (> 500 kB); it is loaded only when a PDF is imported.
+
+## Accessibility notes
+
+- In Safari, Tab moves only between form fields unless "Press Tab to highlight each item" is turned on (Safari → Settings → Advanced); Option+Tab reaches links such as "Skip to content". This is Safari's default behaviour.

@@ -1,5 +1,16 @@
 # Tasks
 
+## Completed (pre-release validation of 0.2.0, 2026-12-06)
+
+- [x] Independent technical review (docs/TECHNICAL_ASSESSMENT.md): microphone start-up race fixed; recording-playback listener leak fixed; blocked database upgrade now explained; recordings refused by storage no longer lost silently; `<main>` no longer takes focus on clicks
+- [x] Real-Chrome upgrade test from a real 0.1 build with data; blocked-tab and rollback behaviour measured
+- [x] Cross-engine e2e runs: WebKit (desktop, iPhone profile) and Firefox via Playwright 1.48; every failure classified
+- [x] Unit coverage measured (`npm run test:coverage`)
+- [x] Multilingual demonstration texts (demo/) with segmentation tests; four segmentation errors found and fixed
+- [x] Interactive manual test workbook (testing/imitatio-test-workbook.html), 64 tests by priority
+- [x] Five references raised to full-text verification from open repositories; reference acquisition table (docs/REFERENCE_ACQUISITION.md)
+- [x] Decisions D1–D9 restated with options and consequences (DECISIONS.md); release readiness (docs/RELEASE_READINESS.md)
+
 ## Completed (v0.2.0, 2026-12-06, branch `research-informed`)
 
 - [x] Baseline: typecheck, 54 unit, build, 20 e2e, npm audit recorded (docs/VALIDATION_REPORT.md)
@@ -37,12 +48,12 @@
 
 ## Waiting on you
 
-- [ ] Decisions D1–D6 (DECISIONS.md); D6 = push/merge/deploy of v0.2
-- [ ] Manual device checklist (docs/MANUAL_TEST_CHECKLIST.md), at least one iPhone, one Android, one desktop browser
-- [ ] Full texts of Whitworth & Rose 2025, de Jong & Perfetti 2011, Liakin et al. 2017 (+ erratum), Foote & McDonough 2017 (docs/SCIENTIFIC_FOUNDATIONS.md §8)
-- [ ] Recruit 2–4 expert reviewers and 5–8 pilot users (docs/VALIDATION_PLAN.md); check whether ethics review is needed
-- [ ] Approval to push branch `v2` to GitHub (D4) and, separately, to deploy publicly
-- [ ] Real-device test on your Mac / iPhone / other devices (TESTING.md checklist) and feedback on voices
+- [ ] Decisions D1–D9 (DECISIONS.md). Most urgent: D7 (how to reach a test build from phones), D6 (push/merge/deploy), D8 (form of release), D3 (licence)
+- [ ] P0 tests of the workbook on at least one iPhone, one Android phone and one desktop browser (testing/imitatio-test-workbook.html)
+- [ ] Real voice check in the languages you will advertise (workbook V-02 to V-04)
+- [ ] Full texts still missing: Whitworth & Rose 2025, Foote & McDonough 2017, Lee et al. 2015, Kim & Webb 2022, Liakin et al. 2017 with erratum, Hamada 2019, Brooke 1996 (docs/REFERENCE_ACQUISITION.md)
+- [ ] Expert reviewers (1–2) and informal usability testers (3–5); ask your IRB office about review (D9)
+- [ ] Optional: native-speaker check of the demo texts
 
 ## Next (Phase 2, in order)
 
@@ -53,5 +64,6 @@
 - [ ] Bookmarks
 - [ ] Dictation mode; intensive loop mode
 - [ ] Act on expert review and usability findings
-- [ ] Optional: Firefox/WebKit Playwright projects (`npx playwright install firefox webkit`), coverage reporting
+- [ ] Content Security Policy via `<meta>` (docs/TECHNICAL_ASSESSMENT.md §13), after the device tests
+- [ ] Cross-engine e2e in CI on Linux (Playwright browsers are available there), once D4/D6 allow pushing
 - [ ] CI workflow on GitHub (unit tests + build) once the repository location is approved

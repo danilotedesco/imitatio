@@ -8,7 +8,11 @@ Automated tests use a simulated speech engine and Chrome's fake microphone. They
 - installation;
 - the behaviour of Safari, Firefox, iOS and Android.
 
-This checklist covers those. Record results in [VALIDATION_REPORT.md](VALIDATION_REPORT.md) §3 with the date, device, OS version and browser version.
+This checklist covers those.
+
+> **Use the interactive workbook for actual test sessions:** `testing/imitatio-test-workbook.html`. Open it in any browser on your computer. It contains these checks and more (64 tests ordered by priority, P0 = release-blocking), with platform-specific instructions for macOS, iOS, iPadOS, Android and Windows. It records, per device profile: actual behaviour, Pass / Fail / Not tested, severity and comments. It exports CSV and JSON, and merges results from several devices. Test texts in every language are in `demo/texts/`.
+>
+> This page stays as a readable summary. Record final results in [VALIDATION_REPORT.md](VALIDATION_REPORT.md) §3 (or attach the workbook's CSV export) with the date, device, OS version and browser version.
 
 **Result codes:** ✅ as expected · ⚠️ works with a problem (describe it) · ❌ fails · — not applicable.
 
