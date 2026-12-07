@@ -1,10 +1,10 @@
 {
   "name": "imitatio",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Imitatio — Listen. Imitate. Improve. A local-first language lab for listening, repetition and shadowing with your own texts.",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:repeat": "node testing/repeat-unit.mjs",
+    "build:preview": "tsc --noEmit && IMITATIO_CHANNEL=preview vite build --outDir dist-preview --emptyOutDir",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -30,6 +33,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",

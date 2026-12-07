@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { LANGUAGES, baseLang, findLanguage } from '../../core/languages';
-import { isApproximateVoice, loadVoices, onVoicesChanged, previewVoice, PREVIEW_TEXT, speechSupported, voicesFor } from '../../audio/webSpeech';
+import { isApproximateVoice, isOtherAccent, loadVoices, onVoicesChanged, previewVoice, PREVIEW_TEXT, speechSupported, voicesFor } from '../../audio/webSpeech';
+import { STATUS_LABEL } from '../../core/review';
+import type { ReviewStatus, SelfReport } from '../../core/types';
 import { updateSettings, useSettings } from '../../settings';
 import { Icon } from './Icon';
 
@@ -65,7 +67,7 @@ export function VoiceSelect({ lang, compact = false }: { lang: string; compact?:
           >
             {options.map((v) => (
               <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name} ({v.lang}){v.localService ? '' : ' · online'}
+                {v.name} ({v.lang}){isOtherAccent(lang, v) ? ' · other accent' : ''}{v.localService ? '' : ' · online'}
               </option>
             ))}
           </select>
@@ -83,7 +85,16 @@ export function VoiceSelect({ lang, compact = false }: { lang: string; compact?:
         </button>
       </div>
       {chosen && isApproximateVoice(lang, chosen) && <p className="small muted">{opt.note ?? `${chosen.lang} voice used as an approximation.`}</p>}
-      {chosen && !chosen.localService && <p className="small muted">This voice is provided online by your browser vendor: text is sent to their servers and it needs a connection.</p>}
+      {chosen && isOtherAccent(lang, chosen) && (
+        <p className="notice warn small" data-testid="accent-note">
+          No {opt.label} voice is installed. This voice ({chosen.lang}) speaks the same language with a different regional accent.
+        </p>
+      )}
+      {chosen && !chosen.localService && (
+        <p className="small muted">
+          The browser reports this as an online voice: the text you practise is sent to the browser or system vendor’s speech service and a connection is needed. Choose a voice without “online” to keep text on this device.
+        </p>
+      )}
     </div>
   );
 }
@@ -129,4 +140,68 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, n]);
   return { ...state, reload: () => setN((x) => x + 1) };
+}
+
+/** Learner's own judgement of a segment. Not an assessment of pronunciation. */
+export function MarkControl({ status, onChange, compact = false }: { status: ReviewStatus | null; onChange: (s: ReviewStatus | null) => void; compact?: boolean }) {
+  const opts: ReviewStatus[] = ['needs', 'getting', 'comfortable'];
+  return (
+    <div className="mark-control" role="group" aria-label="How does this segment feel?">
+      {!compact && <span className="small muted">How does this feel?</span>}
+      <div className="segmented small-seg">
+        {opts.map((o) => (
+          <button key={o} type="button" aria-pressed={status === o} data-status={o} onClick={() => onChange(status === o ? null : o)} title={status === o ? 'Press again to unmark' : undefined}>
+            {STATUS_LABEL[o]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const SCALE_ITEMS: { key: keyof Omit<SelfReport, 'at' | 'note'>; label: string; low: string; high: string }[] = [
+  { key: 'confidence', label: 'Confidence speaking', low: 'not at all', high: 'very' },
+  { key: 'comfort', label: 'Comfort with the pronunciation', low: 'not at all', high: 'very' },
+  { key: 'difficulty', label: 'Difficulty reproducing the speech', low: 'very easy', high: 'very hard' },
+  { key: 'satisfaction', label: 'Satisfaction with this session', low: 'not at all', high: 'very' },
+];
+
+/** Optional quick reflection (1–5). Perceptions only; not a validated questionnaire. */
+export function ReflectionForm({ onSave, onSkip }: { onSave: (r: SelfReport) => void; onSkip: () => void }) {
+  const [r, setR] = useState<Partial<SelfReport>>({});
+  return (
+    <form
+      className="card stack reflection"
+      aria-labelledby="reflect-h"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ ...r, at: Date.now() });
+      }}
+    >
+      <h3 id="reflect-h">How did this session feel? <span className="small muted">(optional)</span></h3>
+      {SCALE_ITEMS.map((it) => (
+        <fieldset key={it.key} className="scale">
+          <legend className="small">{it.label}</legend>
+          <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+            <span className="small muted scale-end">{it.low}</span>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button type="button" key={n} className="scale-btn" aria-pressed={r[it.key] === n} aria-label={`${it.label}: ${n} of 5`} onClick={() => setR({ ...r, [it.key]: r[it.key] === n ? undefined : n })}>
+                {n}
+              </button>
+            ))}
+            <span className="small muted scale-end">{it.high}</span>
+          </div>
+        </fieldset>
+      ))}
+      <p className="small muted">Your answers stay on this device. They describe how practice felt to you; they are not a measure of your level.</p>
+      <div className="row">
+        <button type="submit" className="primary">
+          Save
+        </button>
+        <button type="button" className="ghost" onClick={onSkip}>
+          Skip
+        </button>
+      </div>
+    </form>
+  );
 }

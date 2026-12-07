@@ -102,7 +102,7 @@ describe('cleanup', () => {
 });
 
 describe('computeWaitMs', () => {
-  const w = { mode: 'proportional' as const, fixedSeconds: 3, multiplier: 1.5, minSeconds: 1, maxSeconds: 10 };
+  const w = { mode: 'proportional' as const, fixedSeconds: 3, multiplier: 1.5, prepSeconds: 0, minSeconds: 1, maxSeconds: 10 };
   it('proportional', () => {
     expect(computeWaitMs(2000, w)).toBe(3000);
     expect(computeWaitMs(100, w)).toBe(1000);

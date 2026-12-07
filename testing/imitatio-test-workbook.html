@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Imitatio 0.3.0 — manual test workbook</title>
+<style>
+  :root { --bg:#f7f6f2; --card:#fff; --ink:#1f2328; --muted:#596069; --line:#d9d6cf; --accent:#2f5d8a;
+          --pass:#1f7a3d; --fail:#b42318; --nt:#6b6f76; --p0:#b42318; --p1:#9a5b00; --p2:#4b5563; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181b; --card:#1f2226; --ink:#e8e6e1; --muted:#a6abb3; --line:#34383e; --accent:#8db7e3;
+            --pass:#5cc283; --fail:#ff8a80; --nt:#a6abb3; --p0:#ff8a80; --p1:#f0b45a; --p2:#b8bec7; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header, main, footer { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: .9rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  label { font-size:.9rem; }
+  input[type=text], select, textarea { font: inherit; color: inherit; background: var(--bg); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+  textarea { width:100%; min-height: 56px; resize: vertical; }
+  button { font: inherit; border:1px solid var(--line); background: var(--card); color: var(--ink); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 12px; }
+  .grid label { display:flex; flex-direction:column; gap:2px; }
+  .badge { display:inline-block; font-size:.78rem; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid currentColor; }
+  .P0 { color: var(--p0); } .P1 { color: var(--p1); } .P2 { color: var(--p2); }
+  .res-Pass { color: var(--pass); } .res-Fail { color: var(--fail); } .res-Not\ tested { color: var(--nt); }
+  details.test { background: var(--card); border:1px solid var(--line); border-left: 6px solid var(--nt); border-radius: 10px; margin: 8px 0; }
+  details.test[data-result="Pass"] { border-left-color: var(--pass); }
+  details.test[data-result="Fail"] { border-left-color: var(--fail); }
+  details.test > summary { cursor:pointer; padding: 10px 14px; list-style: none; display:flex; gap:10px; flex-wrap: wrap; align-items: baseline; }
+  details.test > summary::-webkit-details-marker { display:none; }
+  .tid { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.6em; }
+  .body { padding: 0 14px 14px; }
+  .body ol { margin: 4px 0 8px 1.2em; padding: 0; }
+  .note { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 6px 0; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .results { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  @media (max-width: 700px) { .results { grid-template-columns: 1fr; } }
+  fieldset { border:1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  legend { font-size:.9rem; padding: 0 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  @media print {
+    .noprint { display:none !important; }
+    details.test { break-inside: avoid; }
+    details.test:not([open]) > .body { display:block; }
+    body { background:#fff; color:#000; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Imitatio 0.3.0 — manual test workbook</h1>
+  <p class="muted">For testing on real devices with real voices and microphones. Everything you enter stays in this browser (local storage) until you export it. This page makes no network requests.</p>
+  <div class="card small">
+    <strong>How to use.</strong>
+    <ol style="margin:4px 0 0 1.2em;padding:0">
+      <li>Create one <em>device profile</em> per device + browser (and installed app vs browser tab, if you test both).</li>
+      <li>Do all <span class="badge P0">P0</span> tests first: they decide whether an experimental public release is possible (see docs/RELEASE_READINESS.md). Then P1, then P2.</li>
+      <li>For each test choose <em>Pass</em>, <em>Fail</em> or <em>Not tested</em>; for a failure choose a severity and describe what happened.</li>
+      <li>Export JSON after each device to keep a copy; import JSON files from other devices to combine everything here. Export CSV for a spreadsheet or for the repository (docs/VALIDATION_REPORT.md §3).</li>
+    </ol>
+    <p><strong>Severity:</strong> <em>Critical</em> — data loss, privacy breach, microphone left on, app unusable. <em>Major</em> — a core feature fails or misleads (wrong timing, wrong language voice, stuck practice). <em>Minor</em> — workaround exists. <em>Cosmetic</em> — appearance or wording.</p>
+    <p><strong>Short on time?</strong> Do the <a href="#smoke">10-minute smoke test</a> first on each device. Suggested order per device: <em>iPhone (Safari, then installed)</em>: S-01, smoke test, I-01–I-06, R-01–R-08, V-01–V-04, D-02, D-08, Y-01. <em>Android (Chrome, then installed)</em>: S-01, smoke test, I-01–I-06, R-01–R-08, V-01–V-04, D-02, D-08. <em>Mac (Safari and Chrome)</em>: S-01, smoke test, D-02–D-09, C-tests, X-tests, A-01.</p>
+    <p class="muted">Materials: demo texts in <code>demo/texts/</code> (one file per language) and expected segmentation in <code>demo/README.md</code>.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="smoke" aria-labelledby="smoke-h">
+    <h2 id="smoke-h">10-minute smoke test (every device)</h2>
+    <ol>
+      <li>Open Imitatio. The Home screen appears; Settings → About shows the version.</li>
+      <li>Paste three sentences in a language you know → Save and practise.</li>
+      <li>Repeat mode: the voice reads sentence 1, a countdown appears, then sentence 2 follows.</li>
+      <li>Switch to Shadow for one sentence.</li>
+      <li>Record yourself once (allow the microphone), then play "My recording". Stop: the microphone indicator goes off.</li>
+      <li>Mark one sentence "Needs practice"; open Review and find it.</li>
+      <li>Close the app completely and reopen it: the text and your place are still there.</li>
+      <li>Settings → Export complete backup: a .zip file is saved.</li>
+    </ol>
+    <p class="small">If any step fails, stop and record it as a failure in the matching test below (with severity). If all pass, continue with the P0 tests.</p>
+  </section>
+
+  <section class="card" id="guide" aria-labelledby="guide-h">
+    <h2 id="guide-h">Guide for testers (no technical knowledge needed)</h2>
+    <details><summary><strong>Opening the app</strong></summary><p>Open the address you were given in Safari (iPhone, iPad, Mac) or Chrome (Android, Windows). If it is the test version, a brown "Preview build" banner is shown at the top. Your texts and recordings stay on your device; nothing is sent anywhere.</p></details>
+    <details><summary><strong>Installing it</strong></summary><p>iPhone/iPad: Share button → Add to Home Screen. Android: Chrome ⋮ → Install app (or Add to Home screen). Mac/Windows Chrome: the install icon at the right of the address bar. The installed app works the same as the browser tab, but keeps its own copy of your data on iPhone.</p></details>
+    <details><summary><strong>Practice modes</strong></summary><p><em>Listen</em>: hear sentences only. <em>Repeat</em>: hear a sentence, then repeat it during the countdown. <em>Shadow</em>: speak along with the voice. <em>Guided</em>: listen, then repeat, then shadow each sentence. Use +5 s or Pause if the countdown is too short; the pause length is in practice settings.</p></details>
+    <details><summary><strong>Voices and accents</strong></summary><p>The voices come from your device. When you add a text you choose the language and accent (for example Portuguese — Brazil). If the app says no voice is installed, add one in your device settings (see test V-05) or import a recording instead. Latin is read by an Italian voice: it is only an approximation of Church Latin, not Classical pronunciation.</p></details>
+    <details><summary><strong>Microphone</strong></summary><p>The app asks for the microphone only when you press a recording button. Your recordings stay on the device. The app does not score your pronunciation; you compare by listening ("My recording", "Model", "Both").</p></details>
+    <details><summary><strong>Offline</strong></summary><p>After the first visit, the app works without internet (try airplane mode). Some "online" voices need internet; the app marks them.</p></details>
+    <details><summary><strong>Backups</strong></summary><p>Settings → Backups. <em>Backup without audio</em>: a small file with texts, progress and settings. <em>Complete backup</em>: a .zip that also contains your recordings and imported audio. It contains your voice, so keep it private. Restore with "Restore backup". Clearing browser data or uninstalling deletes everything, so make a backup first.</p></details>
+    <details><summary><strong>Reporting a problem</strong></summary><p>Mark the test as <em>Fail</em> below, pick a severity, and describe: what you did, what you expected, what happened. Add the device and browser (device profile) and a screenshot if you can. At the end, use <em>Export JSON</em> and send that file to the developer. Do not send recordings or backups that contain your voice unless you want to.</p></details>
+  </section>
+
+  <section class="card noprint" aria-labelledby="prof-h">
+    <h2 id="prof-h">Device profile</h2>
+    <div class="row">
+      <label for="profileSel">Current profile</label>
+      <select id="profileSel"></select>
+      <button id="newProfile">New profile</button>
+      <button id="delProfile">Delete profile</button>
+    </div>
+    <div class="grid" id="profileFields" style="margin-top:10px"></div>
+    <p class="small muted" id="profileHint"></p>
+  </section>
+
+  <section class="card" aria-labelledby="sum-h">
+    <h2 id="sum-h">Summary</h2>
+    <div id="summary"></div>
+  </section>
+
+  <section class="card noprint" aria-labelledby="flt-h">
+    <h2 id="flt-h">Show</h2>
+    <div class="row">
+      <label>Priority <select id="fPriority"><option value="">All</option><option>P0</option><option>P1</option><option>P2</option></select></label>
+      <label>Platform <select id="fPlatform"><option value="">Current profile's platform</option><option value="*">All platforms</option><option>macOS</option><option>iOS</option><option>iPadOS</option><option>Android</option><option>Windows</option></select></label>
+      <label>Result <select id="fResult"><option value="">Any</option><option>Not tested</option><option>Pass</option><option>Fail</option></select></label>
+      <label>Search <input type="text" id="fText" placeholder="ID, feature, words"></label>
+      <button id="expandAll">Expand all</button>
+      <button id="collapseAll">Collapse all</button>
+    </div>
+  </section>
+
+  <section aria-label="Tests" id="tests"></section>
+
+  <section class="card noprint" aria-labelledby="io-h">
+    <h2 id="io-h">Export and import</h2>
+    <div class="row">
+      <button class="primary" id="exportCsv">Export CSV (all profiles)</button>
+      <button id="exportJson">Export JSON (all profiles)</button>
+      <button id="importJson">Import JSON…</button>
+      <input type="file" id="importFile" accept=".json,application/json" class="sr">
+      <button id="exportBlank">Export blank catalogue (CSV)</button>
+      <button id="print">Print</button>
+      <button id="reset">Clear all results…</button>
+    </div>
+    <p class="small muted" id="ioMsg" role="status"></p>
+  </section>
+</main>
+<footer class="small muted">Catalogue: testing/test-catalogue.js. Regenerate this page with <code>node testing/build-workbook.mjs</code>.</footer>
+
+<script>
+/*
+ * Imitatio 0.3.0 — manual test catalogue.
+ * Loaded by imitatio-test-workbook.html. Plain data; edit freely.
+ *
+ * priority: P0 = release-blocking for an experimental public release
+ *           P1 = important; a failure becomes a documented known issue or a fix before release
+ *           P2 = extended; useful evidence, not blocking
+ * platforms: any of 'macOS', 'iOS', 'iPadOS', 'Android', 'Windows' ('All' = every platform)
+ * notes: platform-specific instructions, keyed by platform
+ */
+window.IMITATIO_TESTS = [
+  // ---------------------------------------------------------------- setup
+  {
+    id: 'S-01', priority: 'P0', area: 'Setup', feature: 'Record the test environment',
+    platforms: ['All'],
+    steps: [
+      'Create a device profile at the top of this workbook (device model, OS and version, browser and version, browser tab or installed app).',
+      'Open Imitatio → Settings, scroll to "About" and note the version shown ("Imitatio 0.3.0").',
+      'Settings → Your data: note whether it says "Storage is protected from automatic clean-up."',
+    ],
+    expected: 'Version 0.3.0 is shown. Profile saved.',
+    notes: {
+      iOS: 'iOS version: Settings → General → About. Safari\'s version is the iOS version.',
+      iPadOS: 'iPadOS version: Settings → General → About.',
+      Android: 'Android version: Settings → About phone. Chrome version: Chrome ⋮ → Settings → About Chrome.',
+      macOS: 'macOS version:  → About This Mac. Browser version: browser menu → About.',
+      Windows: 'Windows version: Settings → System → About (or run "winver"). Browser: ⋯ → Settings → About.',
+    },
+  },
+
+  // ---------------------------------------------------------------- installation and offline
+  {
+    id: 'I-01', priority: 'P0', area: 'Installation and offline', feature: 'First opening',
+    platforms: ['All'],
+    steps: ['Open the test address in a private window (or after clearing site data).', 'Wait for the Home screen.'],
+    expected: 'Home appears within a few seconds with the introduction card. No error message, no blank screen.',
+  },
+  {
+    id: 'I-02', priority: 'P0', area: 'Installation and offline', feature: 'Install as an app',
+    platforms: ['All'],
+    steps: ['Install Imitatio using the platform instructions below.', 'Close the browser completely.', 'Open Imitatio from its icon.'],
+    expected: 'It opens in its own window (no browser address bar) with the Imitatio icon and name.',
+    notes: {
+      iOS: 'Safari → Share → Add to Home Screen (on recent iOS, keep "Open as Web App" on) → Add. Other iOS browsers may also offer this; Safari is the reference.',
+      iPadOS: 'Safari → Share → Add to Home Screen → Add.',
+      Android: 'Chrome ⋮ → Install app (or Add to Home screen → Install).',
+      macOS: 'Safari 17 or later: File → Add to Dock. Chrome: install icon at the right of the address bar, or ⋮ → Cast, save and share → Install page as app. Edge: ⋯ → Apps → Install this site as an app.',
+      Windows: 'Edge: ⋯ → Apps → Install this site as an app. Chrome: install icon in the address bar.',
+    },
+  },
+  {
+    id: 'I-03', priority: 'P0', area: 'Installation and offline', feature: 'Works offline',
+    platforms: ['All'],
+    steps: [
+      'Open the installed app once while online and wait 10 seconds (it stores its files).',
+      'Close it. Turn on airplane mode (or disconnect Wi-Fi and cable).',
+      'Open the installed app. Visit Home, My Library, Review, Progress, Settings and "Learning methods and scientific foundations".',
+      'Practise a document in Repeat mode with a voice NOT labelled "online".',
+    ],
+    expected: 'Every screen opens. Practice with a local voice works offline. Nothing asks for a connection.',
+    notes: {
+      iOS: 'Airplane mode: Control Centre → aeroplane icon. Make sure Wi-Fi is also off.',
+      Android: 'Quick settings → Airplane mode.',
+      macOS: 'Turn Wi-Fi off in the menu bar (and unplug Ethernet).',
+      Windows: 'Action centre → Airplane mode, or disconnect Wi-Fi.',
+    },
+  },
+  {
+    id: 'I-04', priority: 'P1', area: 'Installation and offline', feature: 'Update prompt does not interrupt practice',
+    platforms: ['All'],
+    steps: [
+      'Needs two builds: open the installed app (build A) and start practising.',
+      'Deploy or serve a newer build B at the same address.',
+      'Keep practising for a minute, then reload or reopen the app.',
+    ],
+    expected: 'A banner says a new version is ready, with Reload and Later. Practice is never interrupted by an automatic reload. Reload applies the update; data is unchanged.',
+  },
+  {
+    id: 'I-05', priority: 'P2', area: 'Installation and offline', feature: 'Uninstall and reinstall',
+    platforms: ['All'],
+    steps: ['Export a backup first (Settings → Your data → Export backup).', 'Uninstall the app (remove the icon).', 'Reinstall and open it.'],
+    expected: 'Record whether data survived. On iOS, removing a Home Screen app removes its data; restore from the backup.',
+  },
+
+  // ---------------------------------------------------------------- data preservation
+  {
+    id: 'I-06', priority: 'P0', area: 'Installation and offline', feature: 'Preview build is clearly separate (preview only)',
+    platforms: ['All'],
+    steps: [
+      'Open the preview address. Check the brown banner "Preview build for testing…".',
+      'Install it (Add to Home Screen / Install app). Check the name on the home screen ("Imitatio Test").',
+      'If the public Imitatio is also installed or used on this device, open it and check that the preview\'s texts do not appear there, and vice versa.',
+    ],
+    expected: 'The banner shows only in the preview. The two apps have separate names and separate libraries.',
+  },
+  {
+    id: 'D-01', priority: 'P0', area: 'Data preservation', feature: 'Data survives closing and restarting',
+    platforms: ['All'],
+    steps: [
+      'Import demo/texts/en-US.md (or paste it). Practise 3 sentences. Mark one sentence "Needs practice".',
+      'Close the browser or app completely (swipe it away on phones).',
+      'Restart the device. Open Imitatio again.',
+    ],
+    expected: 'The document, the reading position, the mark (in Review) and the session (in Progress) are all still there.',
+  },
+  {
+    id: 'D-02', priority: 'P0', area: 'Data preservation', feature: 'Backup without audio: delete everything, restore',
+    platforms: ['All'],
+    steps: [
+      'With some documents, marks and sessions: Settings → Backups → Export backup without audio. Note where the file (.json) is saved.',
+      'Settings → Delete all data… → Delete everything. Check that the Library is empty.',
+      'Settings → Restore backup → choose the file.',
+    ],
+    expected: 'A message says how many texts, marks and sessions were restored. Documents, reading positions, marked segments, session history and settings (theme, pause) return. Recordings and imported audio do NOT return from this file (stated on screen next to the button).',
+    notes: {
+      iOS: 'The backup is saved through the Share/Download sheet; save it to Files. Restore by picking it from Files.',
+      Android: 'The file goes to Downloads.',
+    },
+  },
+  {
+    id: 'D-08', priority: 'P0', area: 'Data preservation', feature: 'Complete backup with recordings and imported audio',
+    platforms: ['All'],
+    steps: [
+      'Have at least one text with two or three recordings and one imported audio text.',
+      'Settings → Backups: read the line describing the complete backup (number of audio files, approximate size, privacy note).',
+      'Export complete backup. Note the file size (.zip) and how long it took.',
+      'Delete all data, then Restore backup → choose the .zip file.',
+      'Play a recording ("My recording") and the imported audio.',
+    ],
+    expected: 'Export finishes with a message giving counts and size. After restore, the texts, marks, recordings and imported audio all return and play. If the device lacks space, a clear message says so and nothing is changed.',
+    notes: {
+      iOS: 'Save the .zip to Files. Note whether Safari renames it.',
+      Android: 'The file goes to Downloads.',
+    },
+  },
+  {
+    id: 'D-09', priority: 'P1', area: 'Data preservation', feature: 'Private / incognito window',
+    platforms: ['All'],
+    steps: [
+      'Open Imitatio in a private window (Safari: Private; Chrome: Incognito).',
+      'Paste a short text and practise. Try importing an audio file. Try recording.',
+    ],
+    expected: 'Text practice works. If audio cannot be stored, a plain message says private browsing does not allow it and suggests a normal window. No technical error text. Everything disappears when the private window closes (expected).',
+  },
+  {
+    id: 'D-03', priority: 'P0', area: 'Data preservation', feature: 'Upgrade from version 0.1: backup offered first (the public site still serves 0.1)',
+    platforms: ['All'],
+    steps: [
+      'Only possible where a 0.1 library exists at the same address (the public site, or the preview served first with 0.1: docs/PREVIEW.md §4).',
+      'Open 0.3 at that address. A screen "Imitatio has been updated" should appear before the app.',
+      'Choose "Save backup with N recordings" (or the backup without audio) and keep the file.',
+      'Continue to Imitatio. Check My Library, reading positions, recordings and Progress.',
+    ],
+    expected: 'The screen appears once, before any change. The backup downloads. After Continue, all 0.1 documents, positions, recordings and statistics are present. The screen does not appear again. Note: after the upgrade, a 0.1 build can no longer open the library (stated on the screen); the backup is the way back.',
+  },
+  {
+    id: 'D-04', priority: 'P1', area: 'Data preservation', feature: 'Move a backup to another device',
+    platforms: ['All'],
+    steps: ['Export a backup on device 1.', 'Transfer it (AirDrop, e-mail to yourself, cloud drive).', 'Restore on device 2.'],
+    expected: 'Documents and progress appear on device 2. Nothing is merged incorrectly; restoring twice does not double statistics.',
+  },
+  {
+    id: 'D-05', priority: 'P1', area: 'Data preservation', feature: 'Delete one document',
+    platforms: ['All'],
+    steps: ['Create two documents with recordings and marks.', 'Delete one from My Library.'],
+    expected: 'Its recordings, marks and audio disappear (Review, Settings recording count). The other document is unchanged.',
+  },
+  {
+    id: 'D-06', priority: 'P1', area: 'Data preservation', feature: 'Two tabs or windows',
+    platforms: ['macOS', 'Windows', 'Android', 'iPadOS'],
+    steps: ['Open Imitatio in two tabs.', 'Add a document in tab 1; reload tab 2.', 'Practise in tab 1 while tab 2 is open.'],
+    expected: 'Tab 2 shows the new document after reload. No error, no lost data.',
+  },
+  {
+    id: 'D-07', priority: 'P2', area: 'Data preservation', feature: 'Large imported audio',
+    platforms: ['All'],
+    steps: ['Import a long recording (50–100 MB, e.g. a podcast episode).'],
+    expected: 'It is accepted and plays, or a clear message explains the limit. No crash. Note storage used (Settings → Your data).',
+  },
+
+  // ---------------------------------------------------------------- voices and accents
+  {
+    id: 'V-01', priority: 'P0', area: 'Voices and accents', feature: 'Voice inventory per language',
+    platforms: ['All'],
+    steps: ['Settings → Voices → open "Installed voices by language".', 'Copy the list into Actual behaviour.'],
+    expected: 'Each language shows "available", "online voices only", "only a different regional accent" or "no voice installed". The list matches what the device really has.',
+  },
+  {
+    id: 'V-02', priority: 'P0', area: 'Voices and accents', feature: 'Real voice quality in each language you can judge',
+    platforms: ['All'],
+    steps: [
+      'For each language you can judge: Settings → Voices → choose it as default language → choose a voice → Preview.',
+      'Then practise the "Short sentences" section of the matching demo/texts file in Listen mode.',
+      'Rate naturalness 1 (robotic) to 5 (natural) and intelligibility 1–5 in Comments, per language and voice name.',
+    ],
+    expected: 'The voice speaks the correct language. Note any mispronunciations; they are voice-engine issues, not Imitatio errors, but they matter for learners.',
+  },
+  {
+    id: 'V-03', priority: 'P0', area: 'Voices and accents', feature: 'Accent selection is respected',
+    platforms: ['All'],
+    steps: [
+      'Import demo/texts/en-GB.md (language English (British)) and demo/texts/en-US.md (English (American)).',
+      'In Practice, choose a British voice for en-GB and an American voice for en-US.',
+      'Practise each; reload the app; practise each again.',
+      'Repeat with pt-BR / pt-PT and es-ES / es-MX if voices are installed.',
+    ],
+    expected: 'Each document uses the voice chosen for its language variant, also after reloading. British and American texts are read with the chosen accents.',
+  },
+  {
+    id: 'V-04', priority: 'P0', area: 'Voices and accents', feature: 'Missing accent is labelled, never another language',
+    platforms: ['All'],
+    steps: [
+      'Pick a language variant this device lacks (often pt-PT when only pt-BR is installed, or es-ES vs es-MX).',
+      'Import the matching demo text and press play.',
+    ],
+    expected: 'The voice is labelled as a different regional accent. A voice of another language is never used silently. If no voice of the language exists, a clear message says so.',
+  },
+  {
+    id: 'V-05', priority: 'P0', area: 'Voices and accents', feature: 'Online voice without a connection',
+    platforms: ['macOS', 'Windows', 'Android'],
+    steps: [
+      'Choose a voice labelled "online" (desktop Chrome "Google …" voices; Edge "… Online (Natural)" voices).',
+      'Turn the network off. Press play in Repeat mode.',
+    ],
+    expected: 'A clear error message (for example "This voice needs an internet connection…"). Not acceptable: silence with the countdown running, or a voice in another language.',
+  },
+  {
+    id: 'V-06', priority: 'P1', area: 'Voices and accents', feature: 'Installing a better voice',
+    platforms: ['All'],
+    steps: ['Install a new voice using the instructions below.', 'Restart the browser or app.', 'Settings → Voices: check it appears and can be chosen.'],
+    expected: 'The new voice appears for its language and is used in practice.',
+    notes: {
+      iOS: 'Settings → Accessibility → Spoken Content → Voices → language → download an "Enhanced" or "Premium" voice.',
+      iPadOS: 'Same as iPhone.',
+      macOS: 'System Settings → Accessibility → Spoken Content → System Voice → Manage Voices (macOS 12: System Preferences → Accessibility → Spoken Content → System Voice → Customize).',
+      Android: 'Settings → Accessibility → Text-to-speech output → engine settings → Install voice data (Samsung: General management → Text-to-speech).',
+      Windows: 'Settings → Time & language → Speech → Add voices. Edge also lists online "Natural" voices (they need internet).',
+    },
+  },
+  {
+    id: 'V-07', priority: 'P1', area: 'Voices and accents', feature: 'Latin approximation',
+    platforms: ['All'],
+    steps: ['Import demo/texts/la.md as Latin. Press play.'],
+    expected: 'An Italian voice reads it, and the app says this approximates Ecclesiastical pronunciation and is not Classical pronunciation.',
+  },
+  {
+    id: 'V-08', priority: 'P1', area: 'Voices and accents', feature: 'Speech rate',
+    platforms: ['All'],
+    steps: ['Practise one sentence at 0.5×, 0.75×, 1.0×, 1.25× and 1.5×.'],
+    expected: 'Each speed is audibly different. Note any voice that ignores the rate.',
+  },
+  {
+    id: 'V-09', priority: 'P1', area: 'Voices and accents', feature: 'Long sentences are read completely',
+    platforms: ['All'],
+    steps: ['Practise the "Long sentences" section of a demo text in Listen mode.'],
+    expected: 'Each long sentence is read to the end (not cut off after about 15 seconds), with at most a short break between chunks.',
+  },
+  {
+    id: 'V-10', priority: 'P2', area: 'Voices and accents', feature: 'Numbers and abbreviations read aloud',
+    platforms: ['All'],
+    steps: ['Practise the "Numbers and abbreviations" section in each language you can judge.'],
+    expected: 'Record how the voice reads dates, prices, times and abbreviations (Dr., Sr., z.B., c.-à-d.). Errors here come from the voice engine; note them for the known-issues list.',
+  },
+
+  // ---------------------------------------------------------------- text and segmentation
+  {
+    id: 'T-01', priority: 'P0', area: 'Text and segmentation', feature: 'Demo texts import and split correctly',
+    platforms: ['All'],
+    steps: [
+      'My Library → Import file → choose each demo/texts/*.md file (or paste its contents).',
+      'Check that the language is pre-selected correctly; correct it if needed; save.',
+      'Open Practice at Sentence level and step through the "Numbers and abbreviations" and "Dialogue" sections with → .',
+    ],
+    expected: 'Sentences match demo/README.md: abbreviations such as Dr., Sr., M., z.B., c.-à-d., pág., n.º do not cause splits; dialogue lines with their speech tags stay together.',
+  },
+  {
+    id: 'T-02', priority: 'P1', area: 'Text and segmentation', feature: 'Phrase / sentence / paragraph units',
+    platforms: ['All'],
+    steps: ['In Practice → settings → Units, switch between Phrases, Sentences and Paragraphs on a demo text.'],
+    expected: 'Segments change size; the reading position stays near the same place; no empty segments.',
+  },
+  {
+    id: 'T-03', priority: 'P1', area: 'Text and segmentation', feature: 'Your own PDF, EPUB and Word files',
+    platforms: ['macOS', 'Windows', 'iOS', 'Android'],
+    steps: ['Import a PDF, an EPUB and a .docx you really study with, with the network off.', 'Try the clean-up options.'],
+    expected: 'Text order is correct; clean-up removes page numbers and headers; nothing needs the network.',
+  },
+
+  // ---------------------------------------------------------------- countdown and timing
+  {
+    id: 'C-01', priority: 'P0', area: 'Countdown and timing', feature: 'Speech starts on the first tap',
+    platforms: ['All'],
+    steps: ['Open a document fresh (after reopening the app). Press play once in Repeat mode.'],
+    expected: 'Speech starts on the first tap. If the browser blocks it, a clear message appears (never silent waiting).',
+    notes: { iOS: 'Most important on iPhone and iPad: test both in Safari and in the installed app.', iPadOS: 'Test both in Safari and in the installed app.' },
+  },
+  {
+    id: 'C-02', priority: 'P0', area: 'Countdown and timing', feature: 'Countdown accuracy (fixed pause)',
+    platforms: ['All'],
+    steps: [
+      'Practice settings → Your turn → Fixed number of seconds → Seconds 10. Plays per segment 1, automatic progression on.',
+      'Use a stopwatch on another device. Start it when the countdown appears; stop it when the next sentence starts.',
+      'Repeat 3 times. Write the three times in Actual behaviour.',
+      'For better precision, make a screen recording with sound and measure in a video player.',
+    ],
+    expected: 'Each turn lasts 10 s ± 0.5 s, plus the voice\'s start-up delay (usually below 0.5 s). The countdown starts right after the sentence ends.',
+  },
+  {
+    id: 'C-03', priority: 'P0', area: 'Countdown and timing', feature: 'Adaptive waiting time follows audio length',
+    platforms: ['All'],
+    steps: [
+      'Practice settings → Your turn → Adaptive — based on audio length (defaults: Audio length × 1.5, Time to get started 0.5 s, Minimum 1.5 s, Maximum 20 s; the formula is shown under the fields).',
+      'Play a short sentence (demo "Short sentences") and a long one (demo "Long sentences").',
+      'For each: measure how long the voice speaks (stopwatch) and note the first number the countdown shows.',
+      'Expected turn = 1.5 × audio + 0.5 s, kept between 1.5 s and 20 s. Example: 2 s of audio → 3.5 s; 16 s of audio → 20 s (maximum).',
+    ],
+    expected: 'The shown turn length is within about 1 s of the formula, longer sentences get longer turns, and no turn is shorter than 1.5 s or longer than 20 s.',
+  },
+  {
+    id: 'C-04', priority: 'P1', area: 'Countdown and timing', feature: 'Changing the multiplier',
+    platforms: ['All'],
+    steps: ['Set "Audio length ×" to 2, replay the same long sentence as in C-03.'],
+    expected: 'The turn grows accordingly (2 × audio + 0.5 s, up to the maximum).',
+  },
+  {
+    id: 'C-05', priority: 'P0', area: 'Countdown and timing', feature: 'More time (+5 s)',
+    platforms: ['All'],
+    steps: ['During your turn press "+5 s" (desktop: also the + key).'],
+    expected: 'The remaining time grows by 5 seconds immediately; the next sentence starts 5 s later.',
+  },
+  {
+    id: 'C-06', priority: 'P0', area: 'Countdown and timing', feature: 'Pause and resume during the countdown',
+    platforms: ['All'],
+    steps: ['During your turn, press pause. Wait 10 s. Press play.'],
+    expected: 'The countdown continues from where it stopped; the sentence is not replayed.',
+  },
+  {
+    id: 'C-07', priority: 'P0', area: 'Countdown and timing', feature: 'Pause and resume during speech',
+    platforms: ['All'],
+    steps: ['Pause while the voice is speaking. Press play.'],
+    expected: 'That sentence restarts from its beginning (by design). Only one voice is heard.',
+  },
+  {
+    id: 'C-08', priority: 'P0', area: 'Countdown and timing', feature: 'No double playback',
+    platforms: ['All'],
+    steps: ['While practice runs, switch Repeat → Shadow → Listen → Repeat quickly; press → and ← several times quickly; press R.'],
+    expected: 'Never two voices at once, never a skipped or duplicated sentence, no frozen countdown.',
+  },
+  {
+    id: 'C-09', priority: 'P1', area: 'Countdown and timing', feature: 'Manual turn and Continue',
+    platforms: ['All'],
+    steps: ['Your turn → Manual. Play a sentence; wait 30 s; press Continue (desktop: Enter).', 'Pause during a turn, then press Continue.'],
+    expected: 'It waits until Continue, then moves on. Continue while paused moves to the next segment and resumes.',
+  },
+  {
+    id: 'C-10', priority: 'P1', area: 'Countdown and timing', feature: 'Repetitions and progression',
+    platforms: ['All'],
+    steps: ['Set "Plays per segment" to 3. Then turn automatic progression off (Flow section).'],
+    expected: 'Each sentence plays 3 times, each followed by a turn. With progression off, practice stops after each segment until you continue.',
+  },
+  {
+    id: 'C-11', priority: 'P1', area: 'Countdown and timing', feature: 'Shadowing lead-in',
+    platforms: ['All'],
+    steps: ['Shadow mode with "Get-ready countdown" set to 3.'],
+    expected: 'A get-ready countdown, then the voice; instructions say to speak along.',
+  },
+  {
+    id: 'C-12', priority: 'P1', area: 'Countdown and timing', feature: 'Turn tone',
+    platforms: ['All'],
+    steps: ['Turn on "Soft tone when it is my turn". Practise in Repeat mode with the device not muted.'],
+    expected: 'A short soft tone at the start of each turn.',
+    notes: { iOS: 'Check with the ring/silent switch on silent too, and note the result.' },
+  },
+
+  // ---------------------------------------------------------------- recording
+  {
+    id: 'R-01', priority: 'P0', area: 'Microphone and recording', feature: 'Permission asked only on your action',
+    platforms: ['All'],
+    steps: ['Clear site permissions (see notes). Open Imitatio and practise without recording.', 'Then turn recording on.'],
+    expected: 'No microphone prompt and no microphone indicator before you turn recording on. The prompt appears when you turn it on.',
+    notes: {
+      iOS: 'Reset: Safari → aA (page menu) → Website Settings → Microphone → Ask. Or Settings → Apps → Safari → Microphone.',
+      Android: 'Reset: Chrome → tune/lock icon left of the address → Permissions → Microphone → Ask/Reset.',
+      macOS: 'Safari: Settings → Websites → Microphone. Chrome: lock/tune icon → Site settings.',
+      Windows: 'Edge/Chrome: lock icon → Permissions for this site. Also Settings → Privacy & security → Microphone must allow the browser.',
+    },
+  },
+  {
+    id: 'R-02', priority: 'P0', area: 'Microphone and recording', feature: 'Permission denied',
+    platforms: ['All'],
+    steps: ['Turn recording on and deny the permission.'],
+    expected: 'A clear message; recording stays off; practice still works.',
+  },
+  {
+    id: 'R-03', priority: 'P0', area: 'Microphone and recording', feature: 'Microphone released (system indicator)',
+    platforms: ['All'],
+    steps: [
+      'Recording on, Repeat mode. Watch the system microphone indicator (see notes).',
+      'Practise two sentences, then pause. Wait 3 s.',
+      'Press play and pause again right as your turn begins (just after the voice finishes). Do this 5 times.',
+      'Leave the Practice screen while recording; then finish a whole document.',
+    ],
+    expected: 'The red "Recording" label shows only during your turn. The system indicator turns OFF within about 2 s every time practice is paused, finished or left, including the quick pauses.',
+    notes: {
+      iOS: 'Orange dot at the top of the screen; Control Centre shows which app used the microphone.',
+      iPadOS: 'Orange dot at the top of the screen.',
+      Android: 'Green microphone dot/icon at the top right (Android 12+).',
+      macOS: 'Orange dot in the menu bar; Control Centre names the app.',
+      Windows: 'Microphone icon in the taskbar notification area.',
+    },
+  },
+  {
+    id: 'R-04', priority: 'P0', area: 'Microphone and recording', feature: 'Listen back: Model, Mine, Both',
+    platforms: ['All'],
+    steps: ['After a recorded turn, pause. Press Model, then Mine (My recording), then Both.'],
+    expected: 'Model plays the sentence; Mine plays your recording (your voice, clear, acceptable volume); Both plays them in sequence.',
+  },
+  {
+    id: 'R-05', priority: 'P1', area: 'Microphone and recording', feature: 'Record attempt, replace, delete',
+    platforms: ['All'],
+    steps: ['Paused on a segment: Record attempt → speak → Stop. Record again. Delete.'],
+    expected: 'The new take replaces the old one; delete removes it; the microphone indicator turns off after Stop.',
+  },
+  {
+    id: 'R-06', priority: 'P1', area: 'Microphone and recording', feature: 'Shadow recording with and without headphones',
+    platforms: ['All'],
+    steps: ['Shadow mode with recording, first with headphones, then with the loudspeaker.'],
+    expected: 'With headphones your recording has mostly your voice. With the loudspeaker the model voice is also recorded (known limitation).',
+  },
+  {
+    id: 'R-07', priority: 'P1', area: 'Microphone and recording', feature: 'Bluetooth headset',
+    platforms: ['All'],
+    steps: ['Connect AirPods or another Bluetooth headset. Practise with recording.'],
+    expected: 'Recording and playback work. Note audio quality and any delay; Bluetooth may switch to low-quality "call" audio while the microphone is open.',
+  },
+  {
+    id: 'R-08', priority: 'P1', area: 'Microphone and recording', feature: 'Permission revoked during use',
+    platforms: ['All'],
+    steps: ['While recording is on, revoke the microphone permission in the browser settings, return and continue.'],
+    expected: 'A clear message; no crash; practice continues without recording.',
+  },
+
+  // ---------------------------------------------------------------- interruptions
+  {
+    id: 'X-01', priority: 'P0', area: 'Interruptions', feature: 'App goes to the background',
+    platforms: ['All'],
+    steps: ['During Repeat practice switch to another app (or tab) for 10 s, then come back.'],
+    expected: 'Repeat and Shadow practice pause with a message; play resumes correctly. Listen mode may continue if the browser allows.',
+  },
+  {
+    id: 'X-02', priority: 'P0', area: 'Interruptions', feature: 'Screen lock',
+    platforms: ['iOS', 'iPadOS', 'Android'],
+    steps: ['During Listen practice lock the screen for 10 s, then unlock. Repeat in Repeat mode.'],
+    expected: 'Record what happens. Known: iOS stops system speech when locked. After unlocking, pressing play continues correctly without reloading; no stuck state, microphone off.',
+  },
+  {
+    id: 'X-03', priority: 'P1', area: 'Interruptions', feature: 'Phone call, alarm or timer',
+    platforms: ['iOS', 'Android'],
+    steps: ['During practice with recording on, receive a call (ask someone to call) or let an alarm ring.'],
+    expected: 'Practice pauses or stops cleanly; after the call it can be resumed; the microphone is released.',
+  },
+  {
+    id: 'X-04', priority: 'P1', area: 'Interruptions', feature: 'Voice assistant or notification sounds',
+    platforms: ['All'],
+    steps: ['During practice, trigger Siri / Google Assistant / a notification sound.'],
+    expected: 'Practice recovers; no two voices overlapping afterwards; no frozen countdown.',
+  },
+  {
+    id: 'X-05', priority: 'P1', area: 'Interruptions', feature: 'Headphones unplugged or disconnected',
+    platforms: ['All'],
+    steps: ['During playback (synthetic voice and imported audio) unplug or disconnect headphones.'],
+    expected: 'Playback stops or continues on the speaker; if it stalls, a message appears within a few seconds (imported audio) and play resumes.',
+  },
+  {
+    id: 'X-06', priority: 'P1', area: 'Interruptions', feature: 'Rotation and window size',
+    platforms: ['iOS', 'iPadOS', 'Android'],
+    steps: ['Rotate the device during practice. On iPad also try Split View / Stage Manager.'],
+    expected: 'Layout adapts, no horizontal scrolling, practice continues.',
+  },
+  {
+    id: 'X-07', priority: 'P1', area: 'Interruptions', feature: 'Leaving the Practice screen',
+    platforms: ['All'],
+    steps: ['During a turn, go to My Library. Then open Progress.'],
+    expected: 'Audio stops at once, the microphone indicator turns off, and the session appears in Progress.',
+  },
+
+  // ---------------------------------------------------------------- learning features
+  {
+    id: 'G-01', priority: 'P1', area: 'Learning features', feature: 'Guided routine',
+    platforms: ['All'],
+    steps: ['Practice → Guided → Beginner → Start routine on a demo paragraph. Complete all steps (skip one, adjust one).'],
+    expected: '"Routine complete." Each step behaves as described; marked segments appear in Review.',
+  },
+  {
+    id: 'G-02', priority: 'P1', area: 'Learning features', feature: 'Spaced review over real days',
+    platforms: ['All'],
+    steps: ['Mark three segments with different labels. Next day: Review → Practise N due → rate each segment.'],
+    expected: 'Items become due on the right calendar days (1, 3, 7… days); ratings move them; nothing is due twice the same day.',
+  },
+  {
+    id: 'G-03', priority: 'P1', area: 'Learning features', feature: 'Progress and activity export',
+    platforms: ['All'],
+    steps: ['Progress: check today\'s session. Export activity CSV and JSON; open them.'],
+    expected: 'Measured values and estimates are labelled separately. Files contain no titles or text (see docs/DATA_DICTIONARY.md).',
+  },
+  {
+    id: 'G-04', priority: 'P2', area: 'Learning features', feature: 'Reflection',
+    platforms: ['All'],
+    steps: ['Settings → After a session, ask how it felt (on). Finish a session; answer; another time press Skip.'],
+    expected: 'Answers appear in Progress; Skip saves nothing.',
+  },
+  {
+    id: 'A-01', priority: 'P1', area: 'Learning features', feature: 'Imported human audio',
+    platforms: ['All'],
+    steps: ['Import an MP3 or M4A (30–60 s, one speaker). Split at phrase ends; add transcripts; save; practise in Repeat and Shadow.'],
+    expected: 'Exactly the chosen interval plays; the countdown follows; on iPhone it plays on the first tap.',
+  },
+
+  // ---------------------------------------------------------------- accessibility and comfort
+  {
+    id: 'Y-01', priority: 'P1', area: 'Accessibility', feature: 'Screen reader',
+    platforms: ['All'],
+    steps: ['Turn on the screen reader (see notes). Import a text and run a Repeat session using only the screen reader.'],
+    expected: 'Every control has a meaningful name; "Your turn. N seconds." is announced once per turn, not every second; you can pause, continue and add time.',
+    notes: {
+      iOS: 'VoiceOver: Settings → Accessibility → VoiceOver (or triple-click the side button if set).',
+      iPadOS: 'VoiceOver, as on iPhone.',
+      Android: 'TalkBack: Settings → Accessibility → TalkBack.',
+      macOS: 'VoiceOver: Cmd + F5.',
+      Windows: 'Narrator: Win + Ctrl + Enter, or NVDA (free).',
+    },
+  },
+  {
+    id: 'Y-02', priority: 'P1', area: 'Accessibility', feature: 'Keyboard only',
+    platforms: ['macOS', 'Windows', 'iPadOS'],
+    steps: ['From the page top press Tab. Use Space, ←, →, R, + and Enter in Practice.'],
+    expected: '"Skip to content" appears first; focus is always visible; all shortcuts work.',
+    notes: { macOS: 'Safari needs "Press Tab to highlight each item" (Settings → Advanced) to tab to buttons.', iPadOS: 'With a hardware keyboard.' },
+  },
+  {
+    id: 'Y-03', priority: 'P1', area: 'Accessibility', feature: 'Text size, themes and zoom',
+    platforms: ['All'],
+    steps: ['Settings → largest text size; try dark and sepia. Desktop: browser zoom 200%.'],
+    expected: 'Everything readable; nothing overlaps or is cut off; no horizontal scrolling on phones.',
+  },
+
+  // ---------------------------------------------------------------- bilingual reading (0.3)
+  {
+    id: 'B-01', priority: 'P0', area: 'Bilingual reading', feature: 'Add a text with a translation',
+    platforms: ['All'],
+    steps: [
+      'Add to library → Paste text. Title, Text to practise: a few paragraphs in the language you practise.',
+      'Add a translation (optional): paste a translation in a language you know (or Import from file). Continue.',
+      'Check both languages on the Review step, then Save and practise.',
+    ],
+    expected: 'The translation appears in soft blue beside (large screen) or below (phone) the current sentence, in its own language. It is never read aloud, in any mode.',
+  },
+  {
+    id: 'B-02', priority: 'P0', area: 'Bilingual reading', feature: 'Text and Translation switches: four views',
+    platforms: ['All'],
+    steps: [
+      'In Practice, use the Text and Translation switches next to Phrases | Sentences | Paragraphs: both on; Text only; Translation only; both off.',
+      'With the text off, start Repeat. Use "Reveal text" and "Reveal translation".',
+      'Close and reopen the app.',
+    ],
+    expected: 'Each switch changes only its own part. Turning the text off for the first time also hides the translation (listening); turning the translation on while the text is off is remembered (reverse translation). Reveal shows the part for the current segment only. Choices survive reopening. On a phone both switches are icon buttons on the same row as the units, and the countdown stays above the controls.',
+  },
+  {
+    id: 'B-03', priority: 'P1', area: 'Bilingual reading', feature: 'Layout and long translations',
+    platforms: ['macOS', 'Windows', 'iPadOS'],
+    steps: ['Settings → Translations → "On large screens, show the translation": try Beside and Below, in Repeat and Listen.', 'Practise a long paragraph at the Paragraphs unit.'],
+    expected: 'Beside: two columns; Below: translation under the text. Long translations are left-aligned and easy to read. No horizontal scrolling.',
+  },
+  {
+    id: 'B-04', priority: 'P0', area: 'Bilingual reading', feature: 'Uncertain matches are labelled',
+    platforms: ['All'],
+    steps: ['Use a translation that joins two sentences into one, or leaves one out. Step through the practice text.'],
+    expected: 'Where Imitatio is unsure, the translation says "Approximate match · Check alignment"; a sentence with no translation says "No translation is aligned with this part." Note any wrong translation that is shown without a label.',
+  },
+  {
+    id: 'B-05', priority: 'P0', area: 'Bilingual reading', feature: 'Correct the alignment',
+    platforms: ['All'],
+    steps: [
+      'Check alignment (link in practice or in Edit text). Use "To check" to see uncertain rows. Fix one with the arrows, Split or Join with next. Save.',
+      'Return to Practice and check the corrected sentences at Sentences, Phrases and Paragraphs.',
+    ],
+    expected: 'Rows show their status (Checked, Automatic, To check, No match). After saving, every row is Checked and practice shows the corrected translation at every unit.',
+  },
+  {
+    id: 'B-06', priority: 'P0', area: 'Bilingual reading', feature: 'Corrections survive editing',
+    platforms: ['All'],
+    steps: ['After B-05, Edit text: change one sentence of the practice text (or of the translation) elsewhere in the document. Save changes. Open Check alignment.'],
+    expected: 'The edit page says your corrections were kept where the sentences did not change. Your corrected rows are still Checked; only the rows around the edit are "To check".',
+  },
+  {
+    id: 'B-07', priority: 'P1', area: 'Bilingual reading', feature: 'Unit changes keep the place',
+    platforms: ['All'],
+    steps: ['While practising a bilingual text, switch Sentences → Phrases → Paragraphs → Sentences, also while playing.'],
+    expected: 'You stay at the same place in the text; the translation follows the unit; nothing is played twice; a recording in progress is not cut short.',
+  },
+  {
+    id: 'B-08', priority: 'P1', area: 'Bilingual reading', feature: 'Other writing systems',
+    platforms: ['All'],
+    steps: ['Add a translation in Arabic, Hebrew or Persian, and one in Chinese or Japanese (any short text you can check). Optionally Thai with "Each line of the translation is one sentence".'],
+    expected: 'Right-to-left translations are shown right to left; Chinese and Japanese are split at 。！？; Thai lines are one sentence each.',
+  },
+  {
+    id: 'B-09', priority: 'P0', area: 'Bilingual reading', feature: 'Backup with translations',
+    platforms: ['All'],
+    steps: ['Export a backup (either kind). Delete all data. Restore the backup. Open the bilingual text and Check alignment.'],
+    expected: 'Translation, your corrections and the Text/Translation choices are back.',
+  },
+  {
+    id: 'B-10', priority: 'P1', area: 'Bilingual reading', feature: 'Offline',
+    platforms: ['All'],
+    steps: ['After one online visit, turn on airplane mode. Add a bilingual text, practise it and open Check alignment.'],
+    expected: 'Everything works offline.',
+  },
+
+  // ---------------------------------------------------------------- privacy
+  {
+    id: 'P-01', priority: 'P1', area: 'Privacy', feature: 'No network traffic during practice',
+    platforms: ['macOS', 'Windows'],
+    steps: ['Open the browser developer tools → Network. Reload. Practise with a local voice and recording on.'],
+    expected: 'Only the app\'s own files load (from the same address). No analytics, no uploads.',
+  },
+  {
+    id: 'P-02', priority: 'P1', area: 'Privacy', feature: 'Delete all data',
+    platforms: ['All'],
+    steps: ['Settings → Delete all data… → Delete everything. Reload the app.'],
+    expected: 'Library, Review, Progress and recordings are empty after reload.',
+  },
+
+  // ---------------------------------------------------------------- endurance
+  {
+    id: 'L-01', priority: 'P1', area: 'Endurance', feature: '30-minute session',
+    platforms: ['All'],
+    steps: ['Practise continuously for 30 minutes (Repeat with recording, then Shadow).'],
+    expected: 'No slowdown, no stuck countdown, no growing delay; the screen stays awake while practice runs (where supported); Progress shows about 30 minutes. Note battery use and heat.',
+  },
+];
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var TESTS = window.IMITATIO_TESTS || [];
+  var KEY = 'imitatio-test-workbook.v1';
+  var PLATFORMS = ['macOS', 'iOS', 'iPadOS', 'Android', 'Windows'];
+  var RESULTS = ['Not tested', 'Pass', 'Fail'];
+  var SEVERITIES = ['', 'Critical', 'Major', 'Minor', 'Cosmetic'];
+  var PROFILE_FIELDS = [
+    ['device', 'Device (model)', 'e.g. iPhone 13'],
+    ['platform', 'Platform', ''],
+    ['os', 'Operating system and version', 'e.g. iOS 18.6'],
+    ['browser', 'Browser and version', 'e.g. Safari 18.6'],
+    ['mode', 'Run as', ''],
+    ['tester', 'Tester', ''],
+    ['address', 'App address / build', 'e.g. https://…/imitatio/ (0.3.0)'],
+  ];
+
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'class') e.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    }
+    (children || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+
+  function load() {
+    try { var d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.profiles) return d; } catch (e) {}
+    return { profiles: [], current: null, results: {} };
+  }
+  var state = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { msg('Could not save in this browser: ' + e.message); } }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function profile() { return state.profiles.find(function (p) { return p.id === state.current; }) || null; }
+  function rkey(pid, tid) { return pid + '|' + tid; }
+  function result(pid, tid) { return state.results[rkey(pid, tid)] || { result: 'Not tested', severity: '', actual: '', comments: '', at: '' }; }
+  function msg(t) { document.getElementById('ioMsg').textContent = t; }
+  function applies(t, platform) { return !platform || t.platforms.indexOf('All') >= 0 || t.platforms.indexOf(platform) >= 0; }
+
+  // ---------------- profiles
+  function renderProfiles() {
+    var sel = document.getElementById('profileSel');
+    sel.textContent = '';
+    if (!state.profiles.length) sel.appendChild(el('option', { value: '', text: '(no profile yet — create one)' }));
+    state.profiles.forEach(function (p) {
+      sel.appendChild(el('option', { value: p.id, text: label(p) }));
+    });
+    sel.value = state.current || '';
+    var box = document.getElementById('profileFields');
+    box.textContent = '';
+    var p = profile();
+    document.getElementById('delProfile').disabled = !p;
+    document.getElementById('profileHint').textContent = p ? 'Saved automatically.' : 'Create a profile to start recording results.';
+    if (!p) return;
+    PROFILE_FIELDS.forEach(function (f) {
+      var input;
+      if (f[0] === 'platform') {
+        input = el('select', {}, [el('option', { value: '', text: '—' })].concat(PLATFORMS.map(function (x) { return el('option', { text: x }); })));
+      } else if (f[0] === 'mode') {
+        input = el('select', {}, ['', 'Browser tab', 'Installed app'].map(function (x) { return el('option', { value: x, text: x || '—' }); }));
+      } else input = el('input', { type: 'text', placeholder: f[2] });
+      input.value = p[f[0]] || '';
+      input.id = 'pf-' + f[0];
+      input.addEventListener('change', function () { p[f[0]] = input.value; save(); renderProfiles(); renderAll(); });
+      box.appendChild(el('div', { style: 'display:flex;flex-direction:column;gap:2px' }, [el('label', { for: input.id, text: f[1] }), input]));
+    });
+  }
+  function label(p) { return [p.device || 'Unnamed device', p.os, p.browser, p.mode].filter(Boolean).join(' · '); }
+
+  document.getElementById('profileSel').addEventListener('change', function (e) { state.current = e.target.value || null; save(); renderProfiles(); renderAll(); });
+  document.getElementById('newProfile').addEventListener('click', function () {
+    var p = { id: uid(), device: '', platform: '', os: '', browser: '', mode: '', tester: '', address: '', created: new Date().toISOString() };
+    state.profiles.push(p); state.current = p.id; save(); renderProfiles(); renderAll();
+  });
+  document.getElementById('delProfile').addEventListener('click', function () {
+    var p = profile(); if (!p) return;
+    if (!confirm('Delete the profile "' + label(p) + '" and its results?')) return;
+    state.profiles = state.profiles.filter(function (x) { return x !== p; });
+    Object.keys(state.results).forEach(function (k) { if (k.indexOf(p.id + '|') === 0) delete state.results[k]; });
+    state.current = state.profiles[0] ? state.profiles[0].id : null; save(); renderProfiles(); renderAll();
+  });
+
+  // ---------------- tests
+  function platformFilter() {
+    var v = document.getElementById('fPlatform').value;
+    if (v === '*') return '';
+    if (v) return v;
+    var p = profile(); return p && p.platform ? p.platform : '';
+  }
+  function renderTests() {
+    var box = document.getElementById('tests');
+    var open = {};
+    box.querySelectorAll('details[open]').forEach(function (d) { open[d.dataset.id] = true; });
+    box.textContent = '';
+    var p = profile();
+    var fp = document.getElementById('fPriority').value, fr = document.getElementById('fResult').value;
+    var ft = document.getElementById('fText').value.trim().toLowerCase(), plat = platformFilter();
+    var shown = 0, lastArea = null;
+    ['P0', 'P1', 'P2'].forEach(function (prio) {
+      if (fp && fp !== prio) return;
+      var group = TESTS.filter(function (t) { return t.priority === prio && applies(t, plat); });
+      group = group.filter(function (t) {
+        if (fr && p && result(p.id, t.id).result !== fr) return false;
+        if (ft && JSON.stringify(t).toLowerCase().indexOf(ft) < 0) return false;
+        return true;
+      });
+      if (!group.length) return;
+      box.appendChild(el('h2', { class: prio, style: 'margin-top:20px', text: prio === 'P0' ? 'P0 — release-blocking' : prio === 'P1' ? 'P1 — important' : 'P2 — extended' }));
+      lastArea = null;
+      group.forEach(function (t) {
+        if (t.area !== lastArea) { box.appendChild(el('h3', { class: 'small muted', style: 'margin:12px 0 2px', text: t.area })); lastArea = t.area; }
+        box.appendChild(renderTest(t, p, !!open[t.id]));
+        shown++;
+      });
+    });
+    if (!shown) box.appendChild(el('p', { class: 'card', text: 'No tests match the filters.' }));
+  }
+
+  function renderTest(t, p, isOpen) {
+    var r = p ? result(p.id, t.id) : null;
+    var d = el('details', { class: 'test', 'data-id': t.id, 'data-result': r ? r.result : 'Not tested' });
+    if (isOpen) d.open = true;
+    d.appendChild(el('summary', {}, [
+      el('span', { class: 'tid', text: t.id }),
+      el('span', { class: 'badge ' + t.priority, text: t.priority }),
+      el('strong', { id: 'sum-' + t.id, text: t.feature }),
+      el('span', { class: 'small muted', text: t.platforms.join(', ') }),
+      r ? el('span', { class: 'small res-' + r.result, text: '— ' + r.result + (r.severity ? ' (' + r.severity + ')' : '') }) : null,
+    ]));
+    var body = el('div', { class: 'body' });
+    body.appendChild(el('p', { class: 'small muted', text: 'Area: ' + t.area }));
+    body.appendChild(el('strong', { class: 'small', text: 'Instructions' }));
+    body.appendChild(el('ol', {}, t.steps.map(function (s) { return el('li', { text: s }); })));
+    var plat = p && p.platform;
+    if (t.notes) Object.keys(t.notes).forEach(function (k) {
+      if (!plat || k === plat || document.getElementById('fPlatform').value === '*')
+        body.appendChild(el('p', { class: 'note small' }, [el('strong', { text: k + ': ' }), t.notes[k]]));
+    });
+    body.appendChild(el('p', {}, [el('strong', { class: 'small', text: 'Expected behaviour: ' }), t.expected]));
+    if (!p) { body.appendChild(el('p', { class: 'muted small', text: 'Create a device profile to record a result.' })); d.appendChild(body); return d; }
+
+    var res = el('div', { class: 'results' });
+    var fs = el('fieldset', {}, [el('legend', { text: 'Result' })]);
+    RESULTS.forEach(function (v) {
+      var id = 'r-' + t.id + '-' + v.replace(' ', '');
+      var radio = el('input', { type: 'radio', name: 'r-' + t.id, id: id, value: v });
+      radio.checked = r.result === v;
+      radio.addEventListener('change', function () { update(t.id, { result: v }); });
+      fs.appendChild(el('label', { for: id, style: 'margin-right:12px' }, [radio, ' ' + v]));
+    });
+    var sev = el('select', { 'aria-describedby': 'sum-' + t.id }, SEVERITIES.map(function (s) { return el('option', { value: s, text: s || '— (none)' }); }));
+    sev.value = r.severity;
+    sev.addEventListener('change', function () { update(t.id, { severity: sev.value }); });
+    sev.id = 'sev-' + t.id;
+    var left = el('div', {}, [fs, el('div', { style: 'margin-top:6px' }, [el('label', { for: sev.id, text: 'Severity ' }), sev]), el('p', { class: 'small muted', text: r.at ? 'Last change: ' + new Date(r.at).toLocaleString() : '' })]);
+    var actual = el('textarea', { 'aria-label': 'Actual behaviour for ' + t.id, placeholder: 'Actual behaviour (what happened; measurements)' });
+    actual.value = r.actual;
+    actual.addEventListener('change', function () { update(t.id, { actual: actual.value }); });
+    var comments = el('textarea', { 'aria-label': 'Comments for ' + t.id, placeholder: 'Comments (voice names, ratings, workarounds)' });
+    comments.value = r.comments;
+    comments.addEventListener('change', function () { update(t.id, { comments: comments.value }); });
+    res.appendChild(left);
+    res.appendChild(el('div', {}, [actual, comments]));
+    body.appendChild(res);
+    d.appendChild(body);
+    return d;
+  }
+
+  function update(tid, patch) {
+    var p = profile(); if (!p) return;
+    var k = rkey(p.id, tid);
+    var cur = result(p.id, tid);
+    for (var f in patch) cur[f] = patch[f];
+    cur.at = new Date().toISOString();
+    state.results[k] = cur;
+    save();
+    renderSummary();
+    var d = document.querySelector('details[data-id="' + tid + '"]');
+    if (d) {
+      d.dataset.result = cur.result;
+      var s = d.querySelector('summary span:last-child');
+      if (s) { s.className = 'small res-' + cur.result; s.textContent = '— ' + cur.result + (cur.severity ? ' (' + cur.severity + ')' : ''); }
+    }
+  }
+
+  // ---------------- summary
+  function renderSummary() {
+    var box = document.getElementById('summary');
+    box.textContent = '';
+    if (!state.profiles.length) { box.appendChild(el('p', { class: 'muted', text: 'No profiles yet.' })); return; }
+    var head = el('tr', {}, ['Profile', 'P0 pass / applicable', 'P0 fail', 'P1 pass / applicable', 'P1 fail', 'P2 pass', 'Critical or major failures'].map(function (h) { return el('th', { text: h }); }));
+    var rows = state.profiles.map(function (p) {
+      function count(prio, what) {
+        return TESTS.filter(function (t) { return t.priority === prio && applies(t, p.platform) && (!what || result(p.id, t.id).result === what); }).length;
+      }
+      var serious = TESTS.filter(function (t) { var r = result(p.id, t.id); return r.result === 'Fail' && (r.severity === 'Critical' || r.severity === 'Major'); }).map(function (t) { return t.id; });
+      var p0ok = count('P0', 'Pass') === count('P0') && count('P0') > 0;
+      return el('tr', {}, [
+        el('td', { text: label(p) + (p.id === state.current ? ' (current)' : '') }),
+        el('td', { class: p0ok ? 'res-Pass' : '', text: count('P0', 'Pass') + ' / ' + count('P0') + (p0ok ? ' ✓' : '') }),
+        el('td', { class: count('P0', 'Fail') ? 'res-Fail' : '', text: String(count('P0', 'Fail')) }),
+        el('td', { text: count('P1', 'Pass') + ' / ' + count('P1') }),
+        el('td', { class: count('P1', 'Fail') ? 'res-Fail' : '', text: String(count('P1', 'Fail')) }),
+        el('td', { text: count('P2', 'Pass') + ' / ' + count('P2') }),
+        el('td', { class: serious.length ? 'res-Fail' : '', text: serious.join(', ') || '—' }),
+      ]);
+    });
+    box.appendChild(el('div', { style: 'overflow-x:auto' }, [el('table', {}, [el('thead', {}, [head]), el('tbody', {}, rows)])]));
+    box.appendChild(el('p', { class: 'small muted', text: 'Release gate for an experimental public release: every P0 test passes on at least one iPhone (Safari or installed app), one Android phone (Chrome) and one desktop browser, with no Critical or Major failure open. See docs/RELEASE_READINESS.md.' }));
+  }
+
+  // ---------------- export / import
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s; // spreadsheet formula guard
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function download(name, text, type) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  var COLS = ['Test ID', 'Priority', 'Area', 'Feature', 'Platforms', 'Device', 'Platform', 'Operating system', 'Browser', 'Run as', 'Tester', 'App address / build', 'Testing instructions', 'Expected behaviour', 'Actual behaviour', 'Result', 'Severity', 'Comments', 'Last change'];
+  function rowFor(t, p) {
+    var r = p ? result(p.id, t.id) : { result: 'Not tested', severity: '', actual: '', comments: '', at: '' };
+    var steps = t.steps.map(function (s, i) { return (i + 1) + '. ' + s; }).join('\n');
+    if (t.notes) steps += '\n' + Object.keys(t.notes).map(function (k) { return k + ': ' + t.notes[k]; }).join('\n');
+    return [t.id, t.priority, t.area, t.feature, t.platforms.join(', '), p ? p.device : '', p ? p.platform : '', p ? p.os : '', p ? p.browser : '', p ? p.mode : '', p ? p.tester : '', p ? p.address : '', steps, t.expected, r.actual, r.result, r.severity, r.comments, r.at];
+  }
+  function stamp() { return new Date().toISOString().slice(0, 10); }
+  document.getElementById('exportCsv').addEventListener('click', function () {
+    if (!state.profiles.length) return msg('Create a profile first.');
+    var lines = [COLS.map(csvCell).join(',')];
+    state.profiles.forEach(function (p) {
+      TESTS.forEach(function (t) { if (applies(t, p.platform)) lines.push(rowFor(t, p).map(csvCell).join(',')); });
+    });
+    download('imitatio-manual-tests-' + stamp() + '.csv', '﻿' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+    msg('CSV exported.');
+  });
+  document.getElementById('exportBlank').addEventListener('click', function () {
+    var lines = [COLS.map(csvCell).join(',')].concat(TESTS.map(function (t) { return rowFor(t, null).map(csvCell).join(','); }));
+    download('imitatio-test-catalogue-blank.csv', '﻿' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+  });
+  document.getElementById('exportJson').addEventListener('click', function () {
+    download('imitatio-manual-tests-' + stamp() + '.json', JSON.stringify({ kind: 'imitatio-test-workbook', version: 1, exportedAt: new Date().toISOString(), profiles: state.profiles, results: state.results }, null, 2), 'application/json');
+    msg('JSON exported.');
+  });
+  document.getElementById('importJson').addEventListener('click', function () { document.getElementById('importFile').click(); });
+  document.getElementById('importFile').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    f.text().then(function (txt) {
+      var d = JSON.parse(txt);
+      if (!d || d.kind !== 'imitatio-test-workbook' || !Array.isArray(d.profiles) || typeof d.results !== 'object') throw new Error('not a workbook export');
+      var added = 0, merged = 0;
+      d.profiles.forEach(function (p) {
+        if (!p || typeof p.id !== 'string') return;
+        var clean = {}; ['id', 'device', 'platform', 'os', 'browser', 'mode', 'tester', 'address', 'created'].forEach(function (k) { clean[k] = typeof p[k] === 'string' ? p[k] : ''; });
+        if (!state.profiles.some(function (x) { return x.id === clean.id; })) { state.profiles.push(clean); added++; }
+      });
+      Object.keys(d.results).forEach(function (k) {
+        var r = d.results[k]; if (!r || typeof r !== 'object') return;
+        var cur = state.results[k];
+        if (!cur || (r.at || '') > (cur.at || '')) {
+          state.results[k] = { result: RESULTS.indexOf(r.result) >= 0 ? r.result : 'Not tested', severity: SEVERITIES.indexOf(r.severity) >= 0 ? r.severity : '', actual: String(r.actual || ''), comments: String(r.comments || ''), at: String(r.at || '') };
+          merged++;
+        }
+      });
+      if (!state.current && state.profiles[0]) state.current = state.profiles[0].id;
+      save(); renderProfiles(); renderAll();
+      msg('Imported: ' + added + ' new profile(s), ' + merged + ' result(s) updated (newer entries win).');
+    }).catch(function (err) { msg('Import failed: ' + err.message); });
+    e.target.value = '';
+  });
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+  document.getElementById('reset').addEventListener('click', function () {
+    if (!confirm('Delete all profiles and results in this browser? Export JSON first if you want to keep them.')) return;
+    state = { profiles: [], current: null, results: {} }; save(); renderProfiles(); renderAll();
+  });
+
+  ['fPriority', 'fPlatform', 'fResult'].forEach(function (id) { document.getElementById(id).addEventListener('change', renderTests); });
+  document.getElementById('fText').addEventListener('input', renderTests);
+  document.getElementById('expandAll').addEventListener('click', function () { document.querySelectorAll('details.test').forEach(function (d) { d.open = true; }); });
+  document.getElementById('collapseAll').addEventListener('click', function () { document.querySelectorAll('details.test').forEach(function (d) { d.open = false; }); });
+
+  function renderAll() { renderSummary(); renderTests(); }
+  renderProfiles();
+  renderAll();
+})();
+</script>
+</body>
+</html>

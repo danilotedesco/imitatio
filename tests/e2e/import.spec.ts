@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support';
 import { strToU8, zipSync } from 'fflate';
 import { installFakeSpeech } from './fakeSpeech';
 
@@ -52,7 +52,7 @@ test('imports the original CSV flashcard format as prompt/response pairs', async
   await expect(page.locator('.prompt-text')).toHaveText('to love');
   // Latin uses an Italian voice, and the app says so.
   await page.getByRole('button', { name: /Settings/ }).click();
-  await expect(page.getByText(/No natural Latin voices exist yet/).first()).toBeVisible();
+  await expect(page.getByText(/it is not the Classical \(restored\) pronunciation/).first()).toBeVisible();
 });
 
 test('rejects unsupported and broken files with a readable error', async ({ page }) => {

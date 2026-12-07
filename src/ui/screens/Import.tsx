@@ -1,14 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
 import { ACCEPTED_EXTENSIONS, csvToText, decodeText, extractFile, ExtractionError, kindFromName } from '../../extract';
 import { cleanupText, DEFAULT_CLEANUP, type CleanupOptions } from '../../core/cleanup';
-import { guessLanguage, LANGUAGES } from '../../core/languages';
 import { parseSections, segmentText } from '../../core/segment';
-import type { SourceKind } from '../../core/types';
-import { newId, saveDoc } from '../../storage/db';
+import type { DocTranslation, SourceKind } from '../../core/types';
+import { newId, saveDoc, saveMedia } from '../../storage/db';
+import { AUDIO_EXTENSIONS, canPlayAudioType, isAudioFileName, readAudioDuration } from '../../audio/clipSpeaker';
+
+const MAX_AUDIO_MB = 300;
 import { navigate } from '../../router';
 import { updateSettings, useSettings } from '../../settings';
 import { Icon } from '../components/Icon';
 import { LanguageSelect, VoiceSelect } from '../components/common';
+import { defaultLangFor, TextFileButton, TranslationFields } from '../components/TranslationFields';
 
 interface Draft {
   title: string;
@@ -18,13 +21,8 @@ interface Draft {
   warnings: string[];
   csvFile?: File;
   csvColumn: number;
-}
-
-function defaultLangFor(text: string, fallback: string) {
-  const g = guessLanguage(text);
-  if (!g) return fallback;
-  if (fallback.split('-')[0] === g) return fallback;
-  return LANGUAGES.find((l) => l.tag.split('-')[0] === g)?.tag ?? fallback;
+  /** Optional translation entered on the first page. */
+  translation?: DocTranslation | null;
 }
 
 export function Import({ tab }: { tab: 'paste' | 'file' }) {
@@ -32,12 +30,53 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteText, setPasteText] = useState('');
+  const [pasteTranslation, setPasteTranslation] = useState<DocTranslation | null>(null);
+  const [pasteSource, setPasteSource] = useState<{ kind: SourceKind; fileName: string; warnings: string[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  async function handleAudio(file: File) {
+    setError(null);
+    if (file.size > MAX_AUDIO_MB * 1048576) return setError(`This audio file is larger than ${MAX_AUDIO_MB} MB. Shorten or compress it first.`);
+    if (file.type && !canPlayAudioType(file.type)) return setError(`This browser cannot play ${file.type} audio. Try MP3, M4A (AAC) or WAV.`);
+    setBusy(`Reading ${file.name}…`);
+    try {
+      const est = await navigator.storage?.estimate?.().catch(() => undefined);
+      if (est?.quota && est.usage !== undefined && est.quota - est.usage < file.size * 1.2) throw new Error('There is not enough storage space on this device for this file.');
+      const durationSec = await readAudioDuration(file);
+      const id = newId();
+      const mime = file.type || 'audio/*';
+      try {
+        await saveMedia({ docId: id, blob: file, mime, size: file.size, fileName: file.name, createdAt: Date.now() });
+      } catch (e) {
+        const name = (e as DOMException)?.name;
+        if (name === 'QuotaExceededError') throw new Error('There is not enough storage space on this device for this file.');
+        // Safari private browsing (and some restricted modes) cannot store audio in the browser.
+        throw new Error('this browser window cannot store audio files (private browsing does not allow it). Open Imitatio in a normal window and try again.');
+      }
+      await saveDoc({
+        id,
+        title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Recording',
+        text: '',
+        lang: settings.defaultLang,
+        source: { kind: 'audio', fileName: file.name },
+        clips: [],
+        media: { mime, size: file.size, durationSec },
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      navigate(`/audio/${id}`);
+    } catch (e) {
+      setError(`This audio file could not be imported: ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleFile(file: File) {
+    if (isAudioFileName(file.name) || file.type.startsWith('audio/')) return handleAudio(file);
     setError(null);
     setBusy(`Reading ${file.name}…`);
     try {
@@ -74,12 +113,29 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
         <section className="card stack">
           <label>
             Title
-            <input type="text" value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} placeholder="e.g. Chapter 3 — Pronunciation notes" />
+            <input type="text" value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} placeholder="e.g. Chapter 3 — Le Petit Prince" />
           </label>
-          <label>
-            Text
-            <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Paste or type the text you want to practise. Use a line starting with # for chapter titles." />
-          </label>
+          <div className="field-head">
+            <label htmlFor="practice-text">Text to practise</label>
+            <TextFileButton
+              testId="practice-file"
+              onError={setError}
+              onText={(t) => {
+                setError(null);
+                setPasteText(t.text);
+                setPasteSource({ kind: t.kind, fileName: t.fileName, warnings: t.warnings });
+                if (!pasteTitle.trim()) setPasteTitle(t.title);
+              }}
+            />
+          </div>
+          <textarea
+            id="practice-text"
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder="Paste or type the text you want to practise aloud. Use a line starting with # for chapter titles."
+            data-testid="paste-text"
+          />
+          <TranslationFields value={pasteTranslation} onChange={setPasteTranslation} practiceLang={settings.defaultLang} practiceText={pasteText} title={pasteTitle} minHeight={160} />
           <div className="row">
             <button
               className="primary"
@@ -88,14 +144,17 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
                 setDraft({
                   title: pasteTitle.trim() || pasteText.trim().split(/\s+/).slice(0, 6).join(' '),
                   raw: pasteText,
-                  kind: 'paste',
-                  warnings: [],
+                  kind: pasteSource?.kind ?? 'paste',
+                  fileName: pasteSource?.fileName,
+                  warnings: pasteSource?.warnings ?? [],
                   csvColumn: 0,
+                  translation: pasteTranslation,
                 })
               }
             >
               Continue
             </button>
+            <span className="small muted">Next, you will check the languages and the text before saving.</span>
           </div>
         </section>
       ) : (
@@ -115,11 +174,11 @@ export function Import({ tab }: { tab: 'paste' | 'file' }) {
         >
           <Icon name="upload" size={30} />
           <p style={{ color: 'var(--text)' }}>{busy ?? 'Drop a file here, or choose one'}</p>
-          <p className="small">PDF, Word (.docx), EPUB, Markdown, TXT, CSV — read on your device, never uploaded.</p>
+          <p className="small">PDF, Word (.docx), EPUB, Markdown, TXT, CSV — or a recording of a real speaker (MP3, M4A, WAV, OGG…). Read on your device, never uploaded.</p>
           <input
             ref={fileInput}
             type="file"
-            accept={ACCEPTED_EXTENSIONS.join(',')}
+            accept={[...ACCEPTED_EXTENSIONS, ...AUDIO_EXTENSIONS, 'audio/*'].join(',')}
             className="visually-hidden"
             data-testid="file-input"
             onChange={(e) => {
@@ -144,6 +203,13 @@ function Review({ draft, setDraft, defaultLang, onCancel }: { draft: Draft; setD
   const [text, setText] = useState(cleaned);
   const [edited, setEdited] = useState(false);
   const [lang, setLang] = useState(() => defaultLangFor(cleaned, defaultLang));
+  // The translation's language was guessed before the practice language was known: guess again if they clash.
+  const [translation, setTranslation] = useState<DocTranslation | null>(() => {
+    const t = draft.translation;
+    if (!t) return null;
+    const practice = defaultLangFor(cleaned, defaultLang);
+    return t.text.trim() && t.lang === practice ? { ...t, lang: defaultLangFor(t.text, practice === 'en-US' ? 'en-GB' : 'en-US', practice) } : t;
+  });
   const [promptLang, setPromptLang] = useState(draft.kind === 'csv' ? 'en-US' : '');
   const [title, setTitle] = useState(draft.title);
   const [saving, setSaving] = useState(false);
@@ -180,6 +246,7 @@ function Review({ draft, setDraft, defaultLang, onCancel }: { draft: Draft; setD
         lang,
         promptLang: promptLang || undefined,
         source: { kind: draft.kind, fileName: draft.fileName },
+        ...(translation && translation.text.trim() ? { translation: { ...translation, text: translation.text.trim() } } : {}),
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
@@ -250,9 +317,10 @@ function Review({ draft, setDraft, defaultLang, onCancel }: { draft: Draft; setD
           </fieldset>
         )}
         <label>
-          Text
+          Text to practise
           <textarea
             value={text}
+            lang={lang}
             onChange={(e) => {
               setText(e.target.value);
               setEdited(true);
@@ -265,6 +333,13 @@ function Review({ draft, setDraft, defaultLang, onCancel }: { draft: Draft; setD
         <p id="text-stats" className="small muted">
           {stats.words.toLocaleString()} words · {stats.sentences.toLocaleString()} sentences{stats.sections ? ` · ${stats.sections} sections` : ''}. Lines starting with “# ” become chapters; blank lines separate paragraphs.
         </p>
+        {draft.kind !== 'csv' && (
+          <>
+            <hr className="divider" />
+            <TranslationFields value={translation} onChange={setTranslation} practiceLang={lang} practiceText={text} title={title} />
+            {translation && translation.text.trim() && translation.lang === lang && <p className="notice warn small">The translation has the same language as the practice text. Choose the language of the translation above.</p>}
+          </>
+        )}
         <div className="row">
           <button className="primary" onClick={save} disabled={saving || !text.trim()}>
             <Icon name="check" size={16} /> Save and practise

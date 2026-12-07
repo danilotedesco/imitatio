@@ -1,11 +1,17 @@
-import { abortError, type Speaker } from '../core/practice';
+import { abortError, type SpeakOptions, type Speaker } from '../core/practice';
 import { estimateSpeechMs } from '../core/timing';
 import { baseLang, findLanguage } from '../core/languages';
 
 /**
- * Text-to-speech through the operating system's voices (Web Speech API).
- * Free, offline on most platforms, private (text stays on the device for
- * local voices), but voice quality and availability depend on the device.
+ * Text-to-speech through the browser's / operating system's voices (Web Speech API).
+ *
+ * Privacy: voices reported with `localService === true` are synthesised by a
+ * local engine. Voices with `localService === false` are remote services of
+ * the browser or OS vendor (for example Chrome's "Google …" voices or Edge's
+ * "… Online (Natural)" voices): the text is sent to that vendor and a network
+ * connection is needed. The flag is reported by the browser and Imitatio
+ * cannot verify it, so the app labels remote voices but makes no guarantee
+ * about what any vendor's engine does.
  */
 
 export function speechSupported(): boolean {
@@ -57,19 +63,37 @@ function normTag(t: string) {
   return t.replace('_', '-').toLowerCase();
 }
 
-/** Voices usable for a language option, best first. Exact regional matches rank above approximations. */
+/**
+ * How a voice relates to the requested language option:
+ *  - 'exact':  listed for the option (e.g. en-GB for English (British); es-US for Latin American Spanish)
+ *  - 'accent': same language, different regional accent (e.g. en-US for English (British)) — offered, but labelled
+ *  - 'approx': a different language used as a documented approximation (Italian for Latin) — labelled
+ *  - null:     unrelated; never used
+ */
+export type VoiceMatch = 'exact' | 'accent' | 'approx' | null;
+
+export function voiceMatch(tag: string, v: Pick<SpeechSynthesisVoice, 'lang'>): VoiceMatch {
+  const opt = findLanguage(tag);
+  const vl = normTag(v.lang);
+  for (const want of opt.voiceLangs) {
+    const w = want.toLowerCase();
+    const match = w.includes('-') ? vl === w : baseLang(vl) === w;
+    if (match) return baseLang(vl) === baseLang(tag) ? 'exact' : 'approx';
+  }
+  return baseLang(vl) === baseLang(tag) ? 'accent' : null;
+}
+
+/** Voices usable for a language option, best first. Exact regional matches rank above other accents and approximations. */
 export function voicesFor(tag: string, voices = cachedVoices): SpeechSynthesisVoice[] {
   const opt = findLanguage(tag);
   const ranked: { v: SpeechSynthesisVoice; score: number }[] = [];
   for (const v of voices) {
+    const m = voiceMatch(tag, v);
+    if (!m) continue;
     const vl = normTag(v.lang);
-    let best = -1;
-    opt.voiceLangs.forEach((want, i) => {
-      const w = want.toLowerCase();
-      const match = w.includes('-') ? vl === w : baseLang(vl) === w;
-      if (match && best < 0) best = 100 - i * 10;
-    });
-    if (best >= 0) ranked.push({ v, score: best + voiceQuality(v) });
+    const listed = opt.voiceLangs.findIndex((w) => (w.includes('-') ? vl === w.toLowerCase() : baseLang(vl) === w.toLowerCase()));
+    const score = m === 'accent' ? 10 : 100 - Math.max(0, listed) * 10;
+    ranked.push({ v, score: score + voiceQuality(v) });
   }
   return ranked.sort((a, b) => b.score - a.score || a.v.name.localeCompare(b.v.name)).map((r) => r.v);
 }
@@ -77,6 +101,17 @@ export function voicesFor(tag: string, voices = cachedVoices): SpeechSynthesisVo
 /** True when the voice speaks a different language than requested (e.g. Italian for Latin). */
 export function isApproximateVoice(tag: string, v: SpeechSynthesisVoice): boolean {
   return baseLang(v.lang) !== baseLang(tag);
+}
+
+/** True when the voice speaks the same language with a different regional accent than requested. */
+export function isOtherAccent(tag: string, v: SpeechSynthesisVoice): boolean {
+  return voiceMatch(tag, v) === 'accent';
+}
+
+/** The voice that will be used for a language: the learner's choice if installed, otherwise the best match. */
+export function resolveVoice(tag: string, chosenUri: string | undefined, voices = cachedVoices): SpeechSynthesisVoice | undefined {
+  const list = voicesFor(tag, voices);
+  return list.find((v) => v.voiceURI === chosenUri) ?? list[0];
 }
 
 /** Split long text into chunks the engines handle reliably (Chrome cuts off ~15 s utterances). */
@@ -107,12 +142,10 @@ export class WebSpeechSpeaker implements Speaker {
     if (speechSupported()) speechSynthesis.cancel();
   }
 
-  async speak(text: string, opts: { lang: string; rate: number }, signal: AbortSignal) {
+  async speak(text: string, opts: SpeakOptions, signal: AbortSignal) {
     if (!speechSupported()) throw new Error('This browser does not support speech synthesis.');
     if (!cachedVoices.length) await loadVoices();
-    const voices = voicesFor(opts.lang);
-    const chosenUri = this.voiceFor(opts.lang);
-    const voice = voices.find((v) => v.voiceURI === chosenUri) ?? voices[0];
+    const voice = resolveVoice(opts.lang, this.voiceFor(opts.lang));
     if (!voice) throw new Error(`No voice for ${findLanguage(opts.lang).label} is installed on this device. Add one in your system's speech settings (see Settings → Voices).`);
     let total = 0;
     for (const chunk of chunkForSpeech(text)) {

@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './support';
 import { installFakeSpeech } from './fakeSpeech';
 
 // Not an assertion suite: captures screenshots for visual review (SCREENSHOTS=1).

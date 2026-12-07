@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { deleteDoc, listDocs, listProgress } from '../../storage/db';
-import { findLanguage } from '../../core/languages';
+import { findLanguage, languageLabel } from '../../core/languages';
 import { Icon } from '../components/Icon';
 import { ProgressBar, timeAgo, useAsync } from '../components/common';
 import { docCompletion } from '../docStats';
 
-const KIND_LABEL: Record<string, string> = { paste: 'Pasted', txt: 'TXT', md: 'Markdown', pdf: 'PDF', docx: 'Word', epub: 'EPUB', csv: 'CSV' };
+const KIND_LABEL: Record<string, string> = { paste: 'Pasted', txt: 'TXT', md: 'Markdown', pdf: 'PDF', docx: 'Word', epub: 'EPUB', csv: 'CSV', audio: 'Audio' };
 
 export function Library() {
   const { data, loading, error, reload } = useAsync(async () => {
@@ -15,7 +15,8 @@ export function Library() {
   const [q, setQ] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
 
-  const items = (data ?? []).filter(({ doc }) => !q || doc.title.toLowerCase().includes(q.toLowerCase()) || doc.text.toLowerCase().includes(q.toLowerCase()));
+  const needle = q.toLowerCase();
+  const items = (data ?? []).filter(({ doc }) => !q || doc.title.toLowerCase().includes(needle) || doc.text.toLowerCase().includes(needle) || !!doc.translation?.text.toLowerCase().includes(needle));
 
   return (
     <div className="page fade-in">
@@ -53,17 +54,18 @@ export function Library() {
                   </a>
                 </h3>
                 <div className="meta">
-                  <span className="badge">{findLanguage(doc.lang).label}</span>
-                  <span>{KIND_LABEL[doc.source.kind] ?? doc.source.kind}</span>
-                  <span>·</span>
-                  <span>
-                    {c.done}/{c.total} practised
+                  <span className="badge lang">{findLanguage(doc.lang).label}</span>
+                  {doc.translation && (
+                    <span className="badge ref" title="Has a translation" data-testid="translation-badge">
+                      <Icon name="translate" size={12} /> {languageLabel(doc.translation.lang)}
+                    </span>
+                  )}
+                  <span className="meta-text">
+                    {KIND_LABEL[doc.source.kind] ?? doc.source.kind} · {c.done}/{c.total} practised · {timeAgo(progress?.updatedAt ?? doc.updatedAt)}
                   </span>
-                  <span>·</span>
-                  <span>{timeAgo(progress?.updatedAt ?? doc.updatedAt)}</span>
                 </div>
               </div>
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <div className="row doc-actions">
                 {confirming === doc.id ? (
                   <>
                     <span className="small">Delete this document and its recordings?</span>
@@ -86,7 +88,7 @@ export function Library() {
                     <a className="btn btn-primary" href={`#/practice/${doc.id}`}>
                       <Icon name="play" size={14} /> Practice
                     </a>
-                    <a className="btn ghost" href={`#/doc/${doc.id}`} aria-label={`Edit ${doc.title}`} title="Edit text">
+                    <a className="btn ghost" href={doc.source.kind === 'audio' ? `#/audio/${doc.id}` : `#/doc/${doc.id}`} aria-label={`Edit ${doc.title}`} title={doc.source.kind === 'audio' ? 'Edit segments' : 'Edit text'}>
                       <Icon name="edit" size={18} />
                     </a>
                     <button className="ghost icon-btn" onClick={() => setConfirming(doc.id)} aria-label={`Delete ${doc.title}`} title="Delete">
