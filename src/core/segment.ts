@@ -4,7 +4,13 @@ import type { Section, Segment, SegmentLevel } from './types';
 /** Pair separator used for prompt/response paragraphs ("target || prompt"). */
 export const PAIR_SEPARATOR = '||';
 
-const COMMON_ABBR = ['etc', 'e.g', 'i.e', 'vs', 'cf', 'ca', 'approx', 'no', 'nr', 'vol', 'pp', 'p', 'ed', 'eds', 'fig', 'ch', 'cap', 'op', 'cit', 'ibid', 'al'];
+const COMMON_ABBR = ['etc', 'e.g', 'i.e', 'vs', 'cf', 'ca', 'approx', 'no', 'nr', 'vol', 'pp', 'p', 'ed', 'eds', 'fig', 'ch', 'chap', 'cap', 'op', 'cit', 'ibid', 'al'];
+
+/**
+ * Abbreviations that often end a sentence ("…at 9 a.m. Please arrive", "…ecc. Leggete").
+ * After these, a following capitalised word starts a new sentence.
+ */
+const TERMINAL_ABBR = new Set(['etc', 'a.m', 'p.m', 'ecc', 'usw']);
 
 const ABBREVIATIONS: Record<string, string[]> = {
   en: ['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'inc', 'ltd', 'co', 'corp', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec', 'gen', 'gov', 'rev', 'u.s', 'u.k', 'a.m', 'p.m'],
@@ -100,13 +106,17 @@ export function splitSentences(paragraph: string, lang = 'en'): string[] {
     if (m[0] === '.') {
       const before = text.slice(start, m.index);
       const token = (/([\p{L}\p{N}.\-]+)$/u.exec(before)?.[1] ?? '').toLowerCase();
-      if (token && abbr.has(token)) continue;
+      if (token && abbr.has(token) && !(TERMINAL_ABBR.has(token) && /\p{Lu}/u.test(nextChar))) continue;
+      // German street names: "Goethestr. 12", "Hauptstr. 5".
+      if (isGerman && /str$/.test(token) && /\p{N}/u.test(nextChar)) continue;
       // List enumerators at the start of a sentence: "1. First item. 2. Second item."
       if (/^\d{1,3}$/.test(token) && before.trim() === token) continue;
       // Single-letter initials such as "J. R. R. Tolkien".
       if (/^\p{L}$/u.test(token)) continue;
       // German ordinals: "am 3. Oktober".
-      if (isGerman && /^\d+$/.test(token) && /\p{Ll}|\p{Lu}/u.test(nextChar)) continue;
+      // A four-digit number before a capital is far more often a year ending the sentence
+      // ("…als 2010. Siehe …") than an ordinal.
+      if (isGerman && /^\d{1,3}$/.test(token) && /\p{Ll}|\p{Lu}/u.test(nextChar)) continue;
     }
     out.push(text.slice(start, end).trim());
     start = next;

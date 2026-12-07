@@ -425,6 +425,45 @@ describe('microphone handling (mocked recorder)', () => {
   });
 });
 
+describe('microphone opening race (mocked recorder)', () => {
+  it('pausing while the microphone is still opening does not leave it recording', async () => {
+    const rec = new FakeRecorder();
+    let open!: () => void;
+    rec.start = () => {
+      rec.starts++;
+      return new Promise<void>((r) => (open = r)); // permission prompt / device still pending
+    };
+    const { clock, engine } = setup({ record: true, wait: { ...base.wait, fixedSeconds: 1 } }, { recorder: rec });
+    engine.play();
+    await clock.advance(1050); // s1 played, the turn is waiting for the microphone
+    expect(rec.starts).toBe(1);
+    engine.pause();
+    const releasesAtPause = rec.releases;
+    const cancelsAtPause = rec.cancels;
+    open(); // the microphone opens after the pause
+    await clock.flush();
+    expect(engine.state.status).toBe('paused');
+    expect(engine.state.recording).toBe(false);
+    expect(engine.state.error).toBeNull();
+    expect(rec.cancels).toBeGreaterThan(cancelsAtPause);
+    expect(rec.releases).toBeGreaterThan(releasesAtPause);
+  });
+
+  it('a recorder aborted by a pause is not reported as a microphone error', async () => {
+    const rec = new FakeRecorder();
+    let fail!: () => void;
+    rec.start = () => new Promise<void>((_, rej) => (fail = () => { const e = new Error('Aborted'); e.name = 'AbortError'; rej(e); }));
+    const { clock, engine } = setup({ record: true, wait: { ...base.wait, fixedSeconds: 1 } }, { recorder: rec });
+    engine.play();
+    await clock.advance(1050);
+    engine.pause();
+    fail();
+    await clock.flush();
+    expect(engine.state.error).toBeNull();
+    expect(engine.state.status).toBe('paused');
+  });
+});
+
 describe('audio clips (imported human recordings)', () => {
   it('passes the clip to the speaker and times the turn from the clip length', async () => {
     const clipSegs: Segment[] = [{ id: 'c1', text: '', section: 0, paragraph: 0, clip: { start: 2, end: 4.5 } }];

@@ -446,7 +446,7 @@ export class PracticeEngine {
       case 'play': {
         const recordDuringPlay = st.mode === 'shadow' && st.record && !!recorder;
         this.set({ phase: 'play', rep: step.rep, phaseStartedAt: this.deps.clock.now(), phaseDurationMs: null, pausedRemainingMs: null });
-        if (recordDuringPlay) await this.startRecording();
+        if (recordDuringPlay) await this.startRecording(signal, id);
         if (signal.aborted || id !== this.runId) throw abortError();
         const r = await speaker.speak(seg.text, { lang: this.deps.lang, rate: st.rate, clip: seg.clip }, signal);
         this.set({ lastAudioMs: r.durationMs });
@@ -462,7 +462,7 @@ export class PracticeEngine {
         const resumed = this.state.pausedRemainingMs !== null;
         if (st.cues && !resumed) this.events.cue?.();
         const rec = st.record && !!recorder;
-        if (rec) await this.startRecording();
+        if (rec) await this.startRecording(signal, id);
         if (signal.aborted || id !== this.runId) throw abortError();
         const started = this.deps.clock.now();
         if (ms === null) {
@@ -481,11 +481,18 @@ export class PracticeEngine {
     }
   }
 
-  private async startRecording() {
+  private async startRecording(signal: AbortSignal, id: number) {
     try {
       await this.deps.recorder!.start();
+      if (signal.aborted || id !== this.runId) {
+        // Paused or stopped while the microphone was opening: do not leave it recording.
+        this.deps.recorder!.cancel();
+        this.deps.recorder!.release?.();
+        throw abortError();
+      }
       this.set({ recording: true });
     } catch (e) {
+      if (isAbort(e) || signal.aborted || id !== this.runId) throw abortError();
       this.set({ recording: false, error: `Recording unavailable: ${e instanceof Error ? e.message : String(e)}` });
     }
   }

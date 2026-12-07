@@ -29,9 +29,12 @@ const maxQueue = (page: Page) => page.evaluate(() => (window as unknown as { __m
 /** Wraps getUserMedia so the test can see whether microphone tracks are still live. */
 async function instrumentMic(page: Page, deny = false) {
   await page.addInitScript((deny: boolean) => {
-    const w = window as unknown as { __tracks: MediaStreamTrack[]; __micCalls: number };
+    const w = window as unknown as { __tracks: MediaStreamTrack[]; __micCalls: number; __mediaDevices?: MediaDevices };
     w.__tracks = [];
     w.__micCalls = 0;
+    // Keep a reference: WebKit may otherwise collect the MediaDevices object and hand out a
+    // new one without this override (observed with Playwright WebKit 18.0).
+    w.__mediaDevices = navigator.mediaDevices;
     const orig = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
     if (!orig) return;
     navigator.mediaDevices.getUserMedia = async (c) => {
@@ -358,4 +361,34 @@ test('new screens open offline after the first visit', async ({ page, context })
   await page.goto('./#/review');
   await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
   await context.setOffline(false);
+});
+
+test('skip link moves focus to the content; the content area is not focusable otherwise', async ({ page }) => {
+  await page.goto('./#/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+  // Once focus leaves, <main> is no longer focusable (with a permanent tabindex, WebKit
+  // moved focus to <main> on every mouse click on a button).
+  await page.getByRole('link', { name: 'My Library' }).first().click();
+  await expect(page.locator('main')).not.toHaveAttribute('tabindex', /.*/);
+});
+
+test('a recording that cannot be stored is kept for this page and explained', async ({ page }) => {
+  // Simulates storage that refuses audio (full disk, or Safari private browsing).
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+      if (this.name === 'recordings') throw new DOMException('BlobURLs are not yet supported', 'DataCloneError');
+      return put.apply(this, args);
+    };
+  });
+  await addText(page);
+  await page.getByRole('button', { name: 'Record attempt' }).click();
+  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await expect(page.getByText(/could not be saved on this device/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'My recording' })).toBeEnabled();
 });

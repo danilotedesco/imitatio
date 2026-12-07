@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useRoute, type Route } from '../router';
 import { useSettings } from '../settings';
 import { Icon, Logo } from './components/Icon';
@@ -13,6 +13,7 @@ import { Review } from './screens/Review';
 import { About } from './screens/About';
 import { AudioEditor } from './screens/AudioEditor';
 import { applyUpdate, dismissUpdate, useUpdateState } from '../pwa';
+import { isDatabaseBlocked, onDatabaseBlocked } from '../storage/db';
 
 const NAV: { to: string; label: string; icon: string; match: Route['name'][] }[] = [
   { to: '#/', label: 'Home', icon: 'home', match: ['home'] },
@@ -47,6 +48,7 @@ export function App() {
   const route = useRoute();
 
   const update = useUpdateState();
+  const dbBlocked = useSyncExternalStore(onDatabaseBlocked, isDatabaseBlocked);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -99,7 +101,14 @@ export function App() {
     <div className="app">
       <a className="skip-link" href="#main" onClick={(e) => {
         e.preventDefault();
-        document.getElementById('main')?.focus();
+        // <main> is focusable only while the skip link sends focus there. With a permanent
+        // tabIndex=-1, WebKit moved focus to <main> on every mouse click on a button
+        // (WebKit does not focus buttons on click), which also changed where Tab continued.
+        const main = document.getElementById('main');
+        if (!main) return;
+        main.setAttribute('tabindex', '-1');
+        main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+        main.focus();
       }}>
         Skip to content
       </a>
@@ -120,7 +129,12 @@ export function App() {
           ))}
         </nav>
       </aside>
-      <main className="main" id="main" tabIndex={-1}>
+      <main className="main" id="main">
+        {dbBlocked && (
+          <div className="notice" role="alert">
+            Imitatio is open in another tab or window with an older version. Close or reload that tab to finish updating your library. Your data is safe.
+          </div>
+        )}
         {update === 'update' && (
           <div className="notice update-banner row between" role="status">
             <span>A new version of Imitatio is ready. Reload when you are not in the middle of practice.</span>

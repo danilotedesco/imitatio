@@ -46,6 +46,30 @@ describe('database migration', () => {
   });
 });
 
+describe('upgrade blocked by another tab', () => {
+  it('reports when an older open tab blocks the upgrade, then completes once that tab closes', async () => {
+    const v1 = await openDB('imitatio', 1, {
+      upgrade(d) {
+        d.createObjectStore('docs', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
+        d.createObjectStore('progress', { keyPath: 'docId' });
+        d.createObjectStore('recordings', { keyPath: 'key' }).createIndex('docId', 'docId');
+        d.createObjectStore('daily', { keyPath: 'date' });
+      },
+    });
+    await v1.put('docs', doc);
+    let notified = 0;
+    const off = store.onDatabaseBlocked(() => notified++);
+    const listing = store.listDocs(); // v0.1 tab still open, without a "versionchange" handler
+    await new Promise((r) => setTimeout(r, 20));
+    expect(store.isDatabaseBlocked()).toBe(true);
+    v1.close(); // the learner closes the old tab
+    expect((await listing).map((d) => d.id)).toEqual(['d1']);
+    expect(store.isDatabaseBlocked()).toBe(false);
+    expect(notified).toBe(2);
+    off();
+  });
+});
+
 describe('statistics', () => {
   it('accumulates and ignores negative deltas', async () => {
     await store.addStats({ listenMs: 100, segments: 1 }, '2026-12-06');

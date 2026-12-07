@@ -64,6 +64,9 @@ interface Loaded {
   review: ReviewItem[];
 }
 
+/** Shown when IndexedDB refuses a recording (full storage, or Safari private browsing, which cannot store audio). */
+const RECORDING_NOT_SAVED = 'This recording could not be saved on this device (storage may be full, or the browser is in private mode). You can still listen to it until you leave this page.';
+
 export function Practice({ id, review = false }: { id?: string; review?: boolean }) {
   const settings = useSettings();
   const [data, setData] = useState<Loaded | null | undefined>(undefined);
@@ -257,7 +260,7 @@ function PracticeSession({ data, practice, review }: { data: Loaded; practice: P
         recorded: (seg, take) => {
           statsRef.current.recordedMs += take.durationMs;
           trackerRef.current?.recorded(take.durationMs);
-          void saveRecording(doc.id, seg.id, take.blob, take.durationMs);
+          saveRecording(doc.id, seg.id, take.blob, take.durationMs).catch(() => setNotice(RECORDING_NOT_SAVED));
           setRecording({ blob: take.blob, segId: seg.id });
         },
       },
@@ -966,8 +969,8 @@ function SegmentTools({ docId, segment, recording, compare, stopCompare, compare
             label={recording ? 'Record again' : 'Record attempt'}
             onError={onError}
             onDone={async (take) => {
-              await saveRecording(docId, segment.id, take.blob, take.durationMs);
               onRecorded(take.blob, take.durationMs);
+              await saveRecording(docId, segment.id, take.blob, take.durationMs).catch(() => onError(RECORDING_NOT_SAVED));
             }}
           />
         )}
@@ -1052,10 +1055,15 @@ function GuidedPanel({ stageId, passage, docId, passageKey, marks, onMark, compa
   onDone: () => void;
 }) {
   const [take, setTake] = useState<Blob | null>(null);
+  const [takeSaved, setTakeSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    getRecording(docId, passageKey).then((r) => alive && setTake(r?.blob ?? null));
+    getRecording(docId, passageKey).then((r) => {
+      if (!alive) return;
+      setTake(r?.blob ?? null);
+      setTakeSaved(!!r);
+    });
     return () => {
       alive = false;
     };
@@ -1072,13 +1080,15 @@ function GuidedPanel({ stageId, passage, docId, passageKey, marks, onMark, compa
                 label={take ? 'Record again' : 'Start recording'}
                 onError={setError}
                 onDone={async (t) => {
-                  await saveRecording(docId, passageKey, t.blob, t.durationMs);
                   onRecorded(t.durationMs);
                   setTake(t.blob);
+                  const saved = await saveRecording(docId, passageKey, t.blob, t.durationMs).then(() => true, () => false);
+                  setTakeSaved(saved);
+                  if (!saved) setError(RECORDING_NOT_SAVED);
                   onDone();
                 }}
               />
-              {take && <span className="small muted">Your recording is saved on this device.</span>}
+              {take && takeSaved && <span className="small muted">Your recording is saved on this device.</span>}
             </div>
           ) : (
             <p className="notice warn">Recording is not supported in this browser. Read the passage aloud, then continue.</p>

@@ -33,9 +33,30 @@ export const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<ImitatioDB>> | null = null;
 
+/**
+ * True while opening the database is blocked by another Imitatio tab or window
+ * that still has an older version open (for example v0.1 during the upgrade to
+ * version 2). The open completes as soon as that tab is closed or reloaded; until
+ * then the app shows a message instead of waiting silently.
+ */
+let blockedNow = false;
+const blockedListeners = new Set<() => void>();
+function setBlocked(v: boolean) {
+  if (blockedNow === v) return;
+  blockedNow = v;
+  blockedListeners.forEach((l) => l());
+}
+export function isDatabaseBlocked() {
+  return blockedNow;
+}
+export function onDatabaseBlocked(cb: () => void): () => void {
+  blockedListeners.add(cb);
+  return () => blockedListeners.delete(cb);
+}
+
 export function db() {
   if (!dbPromise) {
-    dbPromise = openDB<ImitatioDB>(DB_NAME, DB_VERSION, {
+    const opening = openDB<ImitatioDB>(DB_NAME, DB_VERSION, {
       upgrade(d, oldVersion) {
         if (oldVersion < 1) {
           const docs = d.createObjectStore('docs', { keyPath: 'id' });
@@ -55,12 +76,23 @@ export function db() {
           d.createObjectStore('media', { keyPath: 'docId' });
         }
       },
+      blocked() {
+        setBlocked(true);
+      },
       blocking() {
         // Another tab wants to upgrade the database: close so it can proceed.
         void dbPromise?.then((x) => x.close());
         dbPromise = null;
       },
     });
+    dbPromise = opening;
+    opening.then(
+      () => setBlocked(false),
+      () => {
+        setBlocked(false);
+        if (dbPromise === opening) dbPromise = null; // allow a retry instead of caching the failure
+      },
+    );
   }
   return dbPromise;
 }
@@ -68,6 +100,7 @@ export function db() {
 /** For tests: forget the cached connection. */
 export function _resetDbForTests() {
   dbPromise = null;
+  blockedNow = false;
 }
 
 export function newId(): string {

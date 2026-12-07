@@ -1,4 +1,4 @@
-import type { RecorderLike } from '../core/practice';
+import { abortError, type RecorderLike } from '../core/practice';
 
 /**
  * Microphone recorder (MediaRecorder). The microphone is only opened after the
@@ -21,16 +21,28 @@ export class MicRecorder implements RecorderLike {
   private chunks: Blob[] = [];
   private startedAt = 0;
 
+  /** Incremented by close(); an open() still waiting for getUserMedia when the recorder is closed must not keep the stream. */
+  private generation = 0;
+  private opening: Promise<void> | null = null;
+
   /** Opens the microphone (prompts for permission the first time). */
   async open() {
     if (this.stream) return;
+    if (!this.opening) {
+      const gen = this.generation;
+      const p = this.acquire(gen).finally(() => {
+        if (this.opening === p) this.opening = null;
+      });
+      this.opening = p;
+    }
+    return this.opening;
+  }
+
+  private async acquire(gen: number) {
     if (!recordingSupported()) throw new Error('Recording is not supported in this browser.');
+    let stream: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      // If the device is unplugged or permission is revoked, open again next time.
-      this.stream.getTracks().forEach((t) => t.addEventListener('ended', () => {
-        if (this.stream?.getTracks().every((x) => x.readyState === 'ended')) this.stream = null;
-      }));
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
       const name = (e as DOMException)?.name;
       if (name === 'NotAllowedError') throw new Error('Microphone permission was denied. Allow it in your browser settings to record.');
@@ -39,6 +51,17 @@ export class MicRecorder implements RecorderLike {
       if (name === 'SecurityError') throw new Error('Recording needs a secure (https) connection.');
       throw new Error('The microphone could not be opened.');
     }
+    if (gen !== this.generation) {
+      // Closed (paused, stopped, left the screen) while permission or the device was pending:
+      // release at once so the microphone indicator does not stay on.
+      stream.getTracks().forEach((t) => t.stop());
+      throw abortError();
+    }
+    this.stream = stream;
+    // If the device is unplugged or permission is revoked, open again next time.
+    stream.getTracks().forEach((t) => t.addEventListener('ended', () => {
+      if (this.stream === stream && stream.getTracks().every((x) => x.readyState === 'ended')) this.stream = null;
+    }));
   }
 
   get isOpen() {
@@ -46,7 +69,9 @@ export class MicRecorder implements RecorderLike {
   }
 
   async start() {
+    const gen = this.generation;
     await this.open();
+    if (gen !== this.generation || !this.stream) throw abortError();
     if (this.rec && this.rec.state !== 'inactive') this.rec.stop();
     this.chunks = [];
     const mime = pickMime();
@@ -81,6 +106,8 @@ export class MicRecorder implements RecorderLike {
 
   /** Release the microphone: stop every track. Safe to call repeatedly. */
   close() {
+    this.generation++;
+    this.opening = null;
     this.cancel();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
@@ -132,22 +159,22 @@ export function playBlob(blob: Blob, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const a = new Audio(url);
-    const done = () => {
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
       URL.revokeObjectURL(url);
-      resolve();
+      fn();
     };
-    a.onended = done;
-    a.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('This recording could not be played in this browser.'));
-    };
-    signal?.addEventListener('abort', () => {
+    const onAbort = () => {
       a.pause();
-      done();
-    }, { once: true });
-    a.play().catch((e) => {
-      URL.revokeObjectURL(url);
-      reject(e);
-    });
+      finish(resolve);
+    };
+    if (signal?.aborted) return finish(resolve);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    a.onended = () => finish(resolve);
+    a.onerror = () => finish(() => reject(new Error('This recording could not be played in this browser.')));
+    a.play().catch((e) => finish(() => reject(e)));
   });
 }
