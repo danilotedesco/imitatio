@@ -6,14 +6,20 @@ Reply with the decision ID and letter, e.g. "D3 A, D7 A".
 
 ---
 
-## Provisional directions (your decisions of 6 December 2026)
+## Provisional directions (your decisions of 6 and 7 December 2026)
 
 | ID | Decision | Status |
 |---|---|---|
 | D1 | **A**: continue as an installable Progressive Web App; native wrappers later if needed | Approved as the current development direction |
 | D2 | **A**: device-provided voices; optional offline neural voices considered later | Approved as the current development direction. Nothing about neural voices is implemented |
 | D4 | **A**: keep developing in `danilotedesco/imitatio`, on branches | Approved as the current development direction |
-| D6 | Local commits on `research-informed` are approved. **Push, merge and deploy still need your explicit approval** | Partly approved (local only) |
+| D3 | **MIT preferred**, conditional on confirming ownership (personal project begun before the UGA appointment) and dependency compatibility (all shipped dependencies are permissive: §D3). A dated archive documents the existing work (kept outside the repository: `../Imitatio-archive/2026-12-07/`, see its MANIFEST.md) | **Not yet applied.** The code stays `UNLICENSED` until the checks are complete and you confirm |
+| D5 | **A**: keep Latin with the revised wording ("Italian voice, Ecclesiastical-style"; not Classical) and its stated limitations. Never present the Italian voice as an authentic Latin model | Approved (7 Dec). Classical Latin only through imported human recordings for now |
+| D6 | Local commits approved (6 Dec). Preparing `research-informed` for remote review approved (7 Dec), **after** pre-push checks. **No merge into `main`, no production deployment** | Pre-push checks reported 7 Dec: the repository is **public**, so pushing publishes the unlicensed 0.2 source. Push waits for your confirmation |
+| D7 | **Tailscale Serve** for the private preview (separate origin, authenticated devices only). **Never Tailscale Funnel** | Approved (7 Dec); setup in progress with you (docs/PREVIEW.md §4) |
+| D8 | Experimental designation and upgrade notice approved (docs/RELEASE_NOTES_DRAFT.md). Must state: experimental status; device-dependent voice quality; no validated pronunciation assessment; no demonstrated educational effectiveness; backup before upgrading | Approved (7 Dec). **Production deployment needs your final approval after device testing** |
+| D9 | External usability studies and expert reviews **deferred**. You use the app yourself first. Materials kept (docs/USABILITY_KIT.md). No recruitment, no formal research | Deferred (7 Dec) |
+| — | **Development freeze**: only fixes for defects, data-loss risks, accessibility problems or significant usability problems found in testing | In force from 7 Dec |
 
 The options and reasons for D1, D2 and D4 are kept in the history of this file (commit 162a97d).
 
@@ -21,12 +27,12 @@ The options and reasons for D1, D2 and D4 are kept in the history of this file (
 
 ## Decisions awaiting approval
 
-Nothing below has been assumed. Most urgent:
+The sections below keep the options and reasons. Current status is in the table above. Originally most urgent:
 - **D7 (preview hosting)**, to start device testing;
 - **D3 (licence)**, before the repository's code is presented as reusable;
 - **D8 (release form)** and the remote part of **D6**, before any release.
 
-### D3 — Licence: MIT or GPL-3.0-or-later (Pending; the code stays "all rights reserved", `"license": "UNLICENSED"`, until you decide)
+### D3 — Licence: MIT or GPL-3.0-or-later (MIT preferred, conditional; not applied — see table)
 
 **Facts checked on 6 December 2026:**
 - **Current licensing:** no LICENSE file; `package.json` says `UNLICENSED`; README says "all rights reserved". Version 1 (`legacy/`) has no licence either.
@@ -64,7 +70,7 @@ Nothing below has been assumed. Most urgent:
 - Third-party notices are unchanged.
 - **I will not change the licence until you approve.**
 
-### D5 — Latin pronunciation (Pending; the wording was corrected now)
+### D5 — Latin pronunciation (Approved: option A)
 
 **Reassessment:**
 - **Classical (restored) pronunciation:** what most university and school Latin courses teach.
@@ -91,7 +97,7 @@ Nothing below has been assumed. Most urgent:
 - **Recommendation: A for this release**, revisiting B with the voice work under D2, and only after a Latin teacher has checked it.
 - **Consequences:** none beyond the wording already changed.
 
-### D6 — Remote operations for 0.2.0 (Pending; local commits approved)
+### D6 — Remote operations for 0.2.0 (Partly approved — see table)
 Options unchanged from the previous version of this file:
 - **A.** Push the branch for review and backup, and merge to `main` (which deploys) only after the P0 device tests pass and D8 is decided.
 - **B.** Push, merge and deploy now.
@@ -99,7 +105,7 @@ Options unchanged from the previous version of this file:
 
 **Recommendation: A.** I will not push, merge or deploy without your explicit instruction.
 
-### D7 — Isolated preview environment (Pending; prepared, not published)
+### D7 — Isolated preview environment (Approved: Tailscale Serve)
 
 **Prepared:**
 - `npm run build:preview` builds a test version with its own name ("Imitatio Preview (test build)"), manifest id, theme colour and a visible banner.
@@ -119,7 +125,7 @@ Options unchanged from the previous version of this file:
   - A: installing Tailscale on three devices and running one command (written in docs/PREVIEW.md).
   - Nothing is published until you approve.
 
-### D8 — Experimental release designation and migration notice (Pending; text prepared)
+### D8 — Experimental release designation and migration notice (Approved; deployment needs final approval)
 
 **Prepared, not active** (in [docs/RELEASE_NOTES_DRAFT.md](docs/RELEASE_NOTES_DRAFT.md)):
 - the "Experimental" label wording;
@@ -137,7 +143,7 @@ The in-app pre-upgrade screen is already implemented: it shows only to existing 
 - **Recommendation: A.**
 - **Consequences:** the label text goes into the app only when you approve.
 
-### D9 — Informal usability evaluation (Pending; materials prepared, no recruitment)
+### D9 — Informal usability evaluation (Deferred)
 
 **Prepared** in [docs/USABILITY_KIT.md](docs/USABILITY_KIT.md): information sheet, consent statement for informal product feedback, facilitator script, five core tasks, the SUS questionnaire (wording and scoring to be checked against Brooke 1996 before use), observation sheet and debrief.
 
@@ -207,4 +213,11 @@ The in-app pre-upgrade screen is already implemented: it shows only to existing 
 |---|---|---|
 | 6 Dec 2026 | D1, D2, D4 | Option A (provisional direction) |
 | 6 Dec 2026 | D6 | Local commits on `research-informed` approved; push, merge and deploy still need approval |
-| 6 Dec 2026 | D3, D5, D7, D8, D9 | Asked for recommendations and preparation only; still pending |
+| 6 Dec 2026 | D3, D5, D7, D8, D9 | Asked for recommendations and preparation only |
+| 7 Dec 2026 | D3 | MIT preferred, conditional on ownership and dependency checks; not applied |
+| 7 Dec 2026 | D5 | Option A |
+| 7 Dec 2026 | D6 | Prepare branch for remote review after pre-push checks; no merge, no deploy |
+| 7 Dec 2026 | D7 | Tailscale Serve; no Funnel |
+| 7 Dec 2026 | D8 | Experimental designation and upgrade notice approved; deployment after device testing and final approval |
+| 7 Dec 2026 | D9 | Deferred; no recruitment |
+| 7 Dec 2026 | Freeze | Only fixes for defects, data loss, accessibility, significant usability |
