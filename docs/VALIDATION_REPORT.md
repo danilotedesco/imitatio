@@ -352,8 +352,8 @@ Not measured:
 
 ## 3. Manual and device testing log
 
-No manual device tests have been recorded yet. Use the workbook (`testing/imitatio-test-workbook.html`; export its CSV) and add one summary row per device here.
+Manual testing is in progress; nothing below is complete until the tester confirms it. Use the workbook (`testing/imitatio-test-workbook.html`; export its CSV) and add one summary row per device here.
 
 | Date | Device / OS | Browser | Sections tested | Result | Tester | Notes |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — |
+| 7 Dec 2026 | Mac, macOS 12.7.6 | Safari (version to note), http://localhost:4173 | Mac smoke test, steps 1–2 of 8: version shown; own English text pasted, sentences split correctly, voice chosen, practice screen opened | Passed so far, as confirmed by the tester; **smoke test in progress** | Project owner | Voice name and naturalness to be noted |
