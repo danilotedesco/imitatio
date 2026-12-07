@@ -4,6 +4,20 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## [0.2.0] — 2026-12-06 — Research-informed practice
 
+### Stabilization (release candidate 3, not yet released)
+- **Added:**
+  - **complete backup** (.zip) with recordings, imported audio, texts, progress and settings; every file is checked with SHA-256 on restore;
+  - the backup without audio now includes settings (format version 3); each backup's contents are described next to its button;
+  - a one-time screen before the upgrade from 0.1 offers a backup;
+  - a preview build channel (`npm run build:preview`) with its own app name and a banner, for testing on a separate origin;
+  - unit-failure log (`test-logs/unit-failures.jsonl`) and repeat runner (`npm run test:repeat`).
+- **Fixed:**
+  - a restore that failed part-way could leave partial data; restores are now all-or-nothing;
+  - in Safari/WebKit, a button at the bottom of a scrolled page could ignore a mouse click (the pressed-button style caused a re-layout);
+  - importing audio in a private window showed a technical error; it now explains that private browsing cannot store audio.
+- **Changed:** Latin is labelled "Italian voice, Ecclesiastical-style" and the note says it is not Classical pronunciation.
+- **Tests:** backup, recovery and migration unit tests (realistic, interrupted and failed); Firefox, WebKit, iPhone-sized WebKit and private-WebKit projects; upgrade-and-recovery and preview-isolation scripts in real Chrome.
+
 ### Pre-release validation (release candidate 2, not yet released)
 - **Fixed:**
   - pausing while the microphone was still opening could leave it open and recording;

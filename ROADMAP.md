@@ -55,6 +55,10 @@ Goal: align the practice workflow with the pronunciation and L2 literature, hard
 
 Release gates (experimental release vs effectiveness claims): docs/RELEASE_READINESS.md.
 
+### 0.2 stabilization (release candidate 3) ✅
+- Complete backup with audio; all-or-nothing restore; backup offered before the 0.1 upgrade; preview channel; cross-engine runs. Remaining for release: device tests and decisions D3, D6, D8 (docs/RELEASE_READINESS.md §2).
+- Deliberately **not** added before the experimental release: new settings or features. Candidates from the usability review (docs/UX_REVIEW.md) wait for the informal check.
+
 ## Phase 2 — Personal learning environment ⏳
 
 - Offline neural voices (Piper in a Web Worker; download/manage voices; cache generated audio in IndexedDB) — depends on D2/D3.

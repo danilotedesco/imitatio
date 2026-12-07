@@ -122,7 +122,8 @@ Results are in VALIDATION_REPORT §0.3. Findings:
 | Risk | Mitigation | Residual |
 |---|---|---|
 | Browser clears site data (storage pressure; Safari clears data of sites not used for a while unless installed) | Persistent-storage request; install prompt in README; backup | Real on Safari if not installed; users must back up |
-| Recordings and imported audio are not in backups | Documented in Settings and KNOWN_ISSUES | Loss if site data is cleared |
+| Recordings and imported audio lost when site data is cleared | **Complete backup** (.zip) includes them; Settings states what each backup contains | Users must make the backup |
+| Restore fails part-way | **New:** one transaction, explicitly aborted on any error (a real defect: partial writes were committed before) | None found (U) |
 | Private browsing | Text works; audio cannot be stored (now explained) | Everything is lost when the private window closes (browser behaviour) |
 | Delete all data | Two-step confirmation | No undo (by design) |
 | Database upgrade blocked by an old 0.1 tab | **New:** message "Imitatio is open in another tab…"; the upgrade completes when the tab closes (tested: U, S) | None found |
@@ -130,20 +131,29 @@ Results are in VALIDATION_REPORT §0.3. Findings:
 
 ### 10. Database migration and rollback
 
-- **Upgrade 0.1 → 0.2 (U, S):**
-  - New stores are added; nothing is changed or deleted.
-  - Tested with fake-indexeddb, and in real Chrome with a real 0.1 build at the same address and seeded data: documents, reading position, recordings and statistics were all present after the upgrade.
-- **Rollback (S):**
-  - After the upgrade, a 0.1 build cannot open the database. It shows "Your library could not be opened: The requested version (1) is less than the existing version (2)".
-  - The data is intact, but inaccessible to 0.1.
-  - **Policy: never roll back the deployment once 0.2 is live. Fix forward with 0.2.x.** Recorded in DECISIONS D6.
+- **Upgrade 0.1 → 0.2 (U, S):** new stores are added; nothing is changed or deleted. Tested with fake-indexeddb (a realistic library: 60 texts, 240 recordings, a year of statistics), and in real Chrome with a real 0.1 build at the same address.
+- **Atomicity (U):** the upgrade runs in IndexedDB's version-change transaction. A failure during the upgrade (simulated) aborts it: the database stays at version 1 with all data, and a retry succeeds.
+- **Pre-migration snapshot (U, S):** before opening the database at version 2, the app detects a version-1 library with `indexedDB.databases()` (without opening it) and shows a one-time screen offering a backup, read from the library at its own version without upgrading it. Tested that this creates no stores and changes nothing.
+- **Rollback (S):** after the upgrade, a 0.1 build cannot open the database. testing/upgrade/run.sh demonstrates the way back in real Chrome: 0.1 library → backup from the 0.2 screen → upgrade → 0.1 refuses → delete the database → restore the backup in 0.1 → data present. **The database itself is not rolled back, and no automatic rollback is promised.**
+- **Policy:** do not redeploy 0.1 once 0.2 is live; fix forward with 0.2.x (DECISIONS D6).
+- **Storage failures (U):** quota errors on restore are reported before writing (free-space estimate) and during writing (transaction aborted); private-browsing failures are explained.
 
 ### 11. Backup and restoration
 
-- Backup format 2 contains documents, progress, statistics, marked segments and sessions. Format 1 files still import.
-- Restore merges by id; statistics take the larger value, so restoring twice does not double-count. Malformed entries are skipped.
-- Evidence: U for round-trip and validation; S for backup, delete everything and restore in Chrome.
-- Backups contain the full texts in plain JSON. Users should store them like the original documents.
+| Aspect | Backup without audio (.json, format 3) | Complete backup (.zip, format 1) |
+|---|---|---|
+| Contents | Texts, positions, statistics, marks, sessions, settings | The same (`data.json`) plus every recording and imported audio file, and `manifest.json` |
+| Memory | Small | Audio is streamed into the ZIP without compression and folded into the output every 8 MB; peak memory is roughly the size of the largest audio file plus the output. Not measured on phones |
+| Integrity | JSON validation | SHA-256 for `data.json` and each audio file, checked before anything is written; damaged audio files are skipped and counted |
+| Duplicates | Merge by id; statistics take the larger value | Same; audio replaces the item with the same id |
+| Corruption, truncation, other files | Rejected with a message; nothing changed | Same (U: damaged checksum, truncated, foreign ZIP, manifest missing, newer format) |
+| Interrupted restore | All-or-nothing (one transaction) | All-or-nothing; if audio cannot be stored, the app offers to restore without audio |
+| Storage | — | Free space checked before writing (`NotEnoughSpaceError`) |
+| Backward compatibility | Formats 1–3 restore in 0.2; 0.1 restores the parts it knows | Needs 0.2 or later |
+| Cross-device | Plain JSON | Audio formats differ (Safari MP4/AAC, Chrome/Firefox WebM/Opus); a recording may not play in another browser (KNOWN_ISSUES) |
+| Privacy | Full texts in plain text | **Contains the learner's voice**; stated next to the button; no encryption |
+
+Evidence: U (tests/unit/backup.test.ts, 15 tests), S (e2e in Chrome, Firefox and WebKit: complete backup round-trip with imported audio). Not measured: very large libraries on phones (workbook D-07, D-08).
 
 ### 12. Accessibility
 
@@ -174,3 +184,17 @@ Results are in VALIDATION_REPORT §0.3. Findings:
 - `npm audit` shows 4 moderate advisories (`glob`, `minimatch` via `workbox-build` ← `vite-plugin-pwa`). They are used at build time only and are not shipped to users. The forced fix would downgrade `vite-plugin-pwa` to 1.1.0 (breaking), so it was not applied.
 - `@vitest/coverage-v8@5.1.2` was added as an exact-version dev dependency (MIT licence). The audit is unchanged.
 - **Tooling limit:** Playwright 1.65 has no browser builds for macOS 12. Cross-engine runs therefore used Playwright 1.48 in a separate folder; the project's dependency was not changed.
+
+### 15. Unit coverage: risk-based targets
+
+The percentages are a by-product, not the goal. Targets are set by risk of data loss or wrong behaviour that the end-to-end tests cannot see.
+
+| Area | Statements now | Target | Why |
+|---|---|---|---|
+| `src/storage` (library, backup, migration) | 83% | ≥ 80%, and every failure path of restore and migration tested | Data loss is the worst failure; failure paths are hard to reach in e2e |
+| `src/core` (segmentation, timing, scheduling) | 93% | ≥ 90% | Pure logic; errors silently change practice |
+| `src/extract` (file import) | 83% | ≥ 75% | Many formats; e2e covers one per format |
+| `src/audio` (speech and recorder wrappers) | 30% | No numeric target | Behaviour depends on real engines; covered by e2e with simulated speech and by device tests. Unit-testing the wrappers against mocks would mostly test the mocks |
+| `src/ui` | 0% (unit) | No unit target | Covered by the Chrome, Firefox and WebKit e2e suites, which coverage does not count |
+
+Overall: 41% statements, 35% branches. Raising this number by testing screens with mocks was rejected as superficial.

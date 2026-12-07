@@ -10,7 +10,7 @@ Automated tests use a simulated speech engine and Chrome's fake microphone. They
 
 This checklist covers those.
 
-> **Use the interactive workbook for actual test sessions:** `testing/imitatio-test-workbook.html`. Open it in any browser on your computer. It contains these checks and more (64 tests ordered by priority, P0 = release-blocking), with platform-specific instructions for macOS, iOS, iPadOS, Android and Windows. It records, per device profile: actual behaviour, Pass / Fail / Not tested, severity and comments. It exports CSV and JSON, and merges results from several devices. Test texts in every language are in `demo/texts/`.
+> **Use the interactive workbook for actual test sessions:** `testing/imitatio-test-workbook.html`. Open it in any browser on your computer. It contains these checks and more (67 tests ordered by priority, P0 = release-blocking, plus a 10-minute smoke test, a suggested order per device and a short guide for non-technical testers), with platform-specific instructions for macOS, iOS, iPadOS, Android and Windows. It records, per device profile: actual behaviour, Pass / Fail / Not tested, severity and comments. It exports CSV and JSON, and merges results from several devices. Test texts in every language are in `demo/texts/`.
 >
 > This page stays as a readable summary. Record final results in [VALIDATION_REPORT.md](VALIDATION_REPORT.md) §3 (or attach the workbook's CSV export) with the date, device, OS version and browser version.
 
@@ -122,7 +122,10 @@ This checklist covers those.
 | # | Step | Expected |
 |---|---|---|
 | 10.1 | Desktop: open developer tools → Network, and practise with a local voice. | No requests other than loading the app's own files. |
-| 10.2 | Export backup → Delete all data → Restore. | Documents, progress, marks and sessions return. Recordings and imported audio do not (documented). |
+| 10.2 | Export backup without audio → Delete all data → Restore. | Documents, progress, marks, sessions and settings return. Recordings and imported audio do not (stated next to the button). |
+| 10.2b | Export complete backup → Delete all data → Restore the .zip. | Everything returns, including recordings and imported audio, which play. |
+| 10.2c | On a device with a 0.1 library, open 0.2. | A one-time screen offers a backup before the update. |
+| 10.2d | Preview build only: check the brown banner and the installed name "Imitatio Test". | The preview's data does not appear in the public app. |
 | 10.3 | Progress → export CSV and JSON; open them. | No titles or texts; columns as in DATA_DICTIONARY.md. |
 | 10.4 | VoiceOver (iOS/macOS), TalkBack (Android) or NVDA (Windows): run a Repeat session. | Buttons are named; "Your turn. N seconds." is announced once per turn, not every second. |
 | 10.5 | Keyboard only (desktop): Tab from the page top. | "Skip to content" appears; Space plays or pauses; arrows move; `+` adds time. |

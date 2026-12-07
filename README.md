@@ -12,7 +12,7 @@ It is a **local-first, installable web app**: it starts instantly, works offline
 
 - **Your material:** paste text, or import PDF, Word (.docx), EPUB, Markdown, TXT, or CSV prompt/response lists (the v1 flashcard format). You can also import a **recording of a real speaker** (MP3, M4A, WAV and others) and split it into segments by hand. Review and edit the text before saving; optionally remove page numbers, running headers, citation markers and the reference list.
 - **Units:** practise by phrase, sentence or paragraph. Chapters come from headings, DOCX and EPUB.
-- **Languages and accents:** English (US, UK), French, Italian, Spanish (Spain, Latin America), Portuguese (Brazil, Portugal), German, and Latin (Italian-voice approximation, clearly labelled). Choose and preview any voice installed on your device.
+- **Languages and accents:** English (US, UK), French, Italian, Spanish (Spain, Latin America), Portuguese (Brazil, Portugal), German, and Latin (read by an Italian voice: an approximation of Ecclesiastical pronunciation, not Classical; clearly labelled). Choose and preview any voice installed on your device.
 - **Modes:**
   - *Listen*: continuous reading with the current sentence highlighted.
   - *Repeat*: hear a sentence, then repeat it during a pause with a visible countdown.
@@ -55,7 +55,11 @@ Most studies are small, use read-aloud tasks, and none tested Imitatio. **The ed
 3. Get good voices: Settings → Voices → *How to add better voices*. On Apple devices download "Premium" or "Enhanced" voices; on Windows use Edge's "Natural" voices or add voices in Settings → Speech.
 4. **My Library → New text** or **Import file**, check the language, save, and press play.
 
-Your data stays in this browser on this device. Use **Settings → Your data → Export backup** regularly.
+Your data stays in this browser on this device. Make backups regularly in **Settings → Backups**:
+- **Backup without audio** (.json): texts, positions, marks, practice history and settings. Small.
+- **Complete backup** (.zip): all of the above plus your recordings and imported audio. It contains your voice: keep it private.
+
+**Restore backup** accepts either file. If a restore fails, nothing is changed.
 
 ## Run locally
 
@@ -80,6 +84,8 @@ To open it on your phone from your computer during development, run `npm run dev
 ```bash
 npm test                 # unit tests (Vitest)
 npm run test:coverage    # unit tests with a coverage report (coverage/index.html)
+npm run test:repeat -- 20   # unit tests 20 times in shuffled order; failures go to test-logs/
+npm run build:preview    # preview build (own app name, banner) in dist-preview/: docs/PREVIEW.md
 npm run build && npm run test:e2e   # browser tests (Playwright; uses Chrome)
 ```
 

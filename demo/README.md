@@ -16,7 +16,7 @@ Short practice texts in every language option Imitatio supports, for:
 | `texts/pt-BR.md` | Portuguese (Brazil) |
 | `texts/pt-PT.md` | Portuguese (Portugal) |
 | `texts/de-DE.md` | German |
-| `texts/la.md` | Latin (spoken with an Italian voice as an approximation) |
+| `texts/la.md` | Latin (Italian voice, Ecclesiastical-style): an approximation, not Classical pronunciation |
 
 ## How to use them
 

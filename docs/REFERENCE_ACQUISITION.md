@@ -48,6 +48,19 @@ They are defined in SCIENTIFIC_FOUNDATIONS.md §1.
 | 17 | Saito, K., & Plonsky, L. (2019). Effects of second language pronunciation teaching revisited: A proposed measurement framework and meta-analysis. *Language Learning, 69*(3), 652–708. | https://doi.org/10.1111/lang.12345 (Wiley) | Yes (submitted version): https://discovery.ucl.ac.uk/10068780/1/LL2019.pdf | F (submitted version) | 77 studies (1982–2017); instruction most effective for controlled production of specific features; unclear for global, spontaneous measures | Whether numbers changed in the published version | Main caveat on transfer to spontaneous speech |
 | 18 | Amrate, M., & Tsai, P.-h. (2025). Computer-assisted pronunciation training: A systematic review. *ReCALL, 37*(1), 22–42. | https://doi.org/10.1017/S0958344024000181 (Cambridge University Press; open access) | Yes (published version) | F | 30 studies (1999–2022); adults, English, segmentals; listen-and-repeat and read-aloud drilling predominant; few global measures | — | Positions Imitatio among CAPT tools; same measurement gap |
 
+## Acquisition packet: the four priority-1 publications
+
+Bibliographic data was checked against Crossref (api.crossref.org) on 6 December 2026. **None of these has been read in full**: they remain at level M or A until you provide the text.
+
+| # | Cite as | DOI link | How to get it | Check against the full text |
+|---|---|---|---|---|
+| 1 | Whitworth, B., & Rose, H. (2025). A systematic review of research on the use of shadowing for second language pronunciation teaching. *Research Synthesis in Applied Linguistics, 1*(2), 239–269. Published online 3 July 2025 | https://doi.org/10.1080/29984475.2025.2546827 | Open the DOI in a browser: OpenAlex lists it as open access (the download was refused to the automated check). Otherwise UGA Libraries | Number of studies; outcomes for comprehensibility, fluency, accentedness, segmentals; populations; any TTS models; limitations; differences from the 2024 dissertation |
+| 2 | Foote, J. A., & McDonough, K. (2017). Using shadowing with mobile technology to improve L2 pronunciation. *Journal of Second Language Pronunciation, 3*(1), 34–56. Published online 7 April 2017 | https://doi.org/10.1075/jslp.3.1.02foo | UGA Libraries (John Benjamins), interlibrary loan, or the authors | Design (comparison group or not); participants; outcome tasks; gains; accentedness unchanged; model recordings |
+| 3 | Lee, J., Jang, J., & Plonsky, L. (2015). The effectiveness of second language pronunciation instruction: A meta-analysis. *Applied Linguistics, 36*(3), 345–366. Published online 25 July 2014 | https://doi.org/10.1093/applin/amu040 | UGA Libraries (Oxford Academic) | Moderators: feedback, treatment length, controlled vs spontaneous outcomes; any imitation or shadowing studies without a teacher |
+| 4 | Kim, S. K., & Webb, S. (2022). The effects of spaced practice on second language learning: A meta-analysis. *Language Learning, 72*(1), 269–319. Published online 6 February 2022 | https://doi.org/10.1111/lang.12479 | UGA Libraries (Wiley) | Share of pronunciation or speaking studies; equal vs expanding schedules; lag and retention |
+
+Send the PDFs (or their location). Each claim will then be checked, and nothing will be added that the text does not say.
+
 ## Suggested order
 
 1. Whitworth & Rose (2025): try the publisher link in a browser first. It is listed as open access.

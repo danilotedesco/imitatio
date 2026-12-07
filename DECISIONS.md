@@ -2,132 +2,154 @@
 
 Status keys: **Pending** (needs your approval), **Approved** (you decided), **Adopted** (routine decision taken under professional best practice; can be revisited).
 
-Reply with the decision ID and letter, e.g. "D1 A, D2 A, D3 B".
+Reply with the decision ID and letter, e.g. "D3 A, D7 A".
+
+---
+
+## Provisional directions (your decisions of 6 December 2026)
+
+| ID | Decision | Status |
+|---|---|---|
+| D1 | **A**: continue as an installable Progressive Web App; native wrappers later if needed | Approved as the current development direction |
+| D2 | **A**: device-provided voices; optional offline neural voices considered later | Approved as the current development direction. Nothing about neural voices is implemented |
+| D4 | **A**: keep developing in `danilotedesco/imitatio`, on branches | Approved as the current development direction |
+| D6 | Local commits on `research-informed` are approved. **Push, merge and deploy still need your explicit approval** | Partly approved (local only) |
+
+The options and reasons for D1, D2 and D4 are kept in the history of this file (commit 162a97d).
 
 ---
 
 ## Decisions awaiting approval
 
-Nine decisions are open. None has been assumed. Development so far followed the recommendations only where they did not publish, deploy, license or commit you to anything (D1, D2 and D5 recommendations are reversible; nothing was pushed or deployed).
+Nothing below has been assumed. Most urgent:
+- **D7 (preview hosting)**, to start device testing;
+- **D3 (licence)**, before the repository's code is presented as reusable;
+- **D8 (release form)** and the remote part of **D6**, before any release.
 
-**Most urgent:**
-- **D7**, to start device testing;
-- **D6** and **D8**, before any release;
-- **D3**, before the code is made public.
+### D3 — Licence: MIT or GPL-3.0-or-later (Pending; the code stays "all rights reserved", `"license": "UNLICENSED"`, until you decide)
 
-### D1 — Application architecture (Pending; development follows the recommendation)
-**Question:** What should Imitatio be built as?
+**Facts checked on 6 December 2026:**
+- **Current licensing:** no LICENSE file; `package.json` says `UNLICENSED`; README says "all rights reserved". Version 1 (`legacy/`) has no licence either.
+- **Libraries shipped in the app** (31 packages, read from `node_modules`): MIT, ISC, BSD-2-Clause, BSD, Apache-2.0 (pdf.js), MIT AND Zlib (pako), PSF-2.0 (argparse, a dependency of mammoth). JSZip is dual-licensed (MIT or GPL-3.0-or-later).
+  - Every one of these is compatible with **both** MIT and GPL-3.0. Apache-2.0 is compatible with GPL-3.0, though not with GPL-2.0-only.
+  - Each library keeps its own licence and notice whichever you choose.
+- **Future voice engines (D2):**
+  - Piper's code is MIT, but its phonemizer uses eSpeak NG, which is GPL-3.0.
+  - A build that **bundles** eSpeak NG must be distributed under GPL-3.0 terms **as a whole**. Imitatio's own code can be MIT and still be combined into such a build, because MIT allows it.
+  - So MIT does not block neural voices. It means a bundled build carries GPL obligations for that distribution.
+  - The earlier recommendation of GPL assumed MIT would block this. That assumption was wrong, and the recommendation is revised below.
+
+| Consideration | MIT | GPL-3.0-or-later |
+|---|---|---|
+| Academic reuse (other researchers adapt Imitatio for a study) | Simple: keep the notice | Allowed; their distributed modifications must also be GPL with source |
+| Reuse inside institutional or commercial tools (an LMS, a language school's app) | Allowed, including closed-source | Allowed only if the combined product is released under GPL; most companies avoid this |
+| Your own later commercial use | Unrestricted | Unrestricted for you as the copyright holder, **unless** you accept outside contributions without a contributor agreement (then you are bound by GPL for their code) |
+| Outside contributions | Inbound = outbound MIT; no agreement needed | Inbound = outbound GPL; relicensing later needs every contributor's consent |
+| Compatibility with bundling eSpeak NG / Piper later | Yes (the bundle is distributed under GPL) | Yes |
+| Protection against closed forks | None | Strong: distributed derivatives must stay open |
+| Familiarity for reviewers, funders, university tech-transfer offices | Very common, minimal review | Common; some offices review copyleft more carefully |
+
+**Options:**
+- **A. MIT.**
+- **B. GPL-3.0-or-later.**
+- **C. Keep all rights reserved for now.** A public repository without a licence lets people read the code but not legally reuse it.
+
+**Recommendation: A (MIT)**, if your priority is the widest academic and educational reuse with the least friction.
+- Choose B if you specifically want to prevent closed-source derivatives.
+- **Check first:** whether the University of Georgia's intellectual-property policy gives the university any claim to software you write. That depends on your role and on any funding or university resources used, and I cannot determine it for you. Many universities exempt open-source releases of personal or teaching software, but you should confirm.
+- **Separately:** documentation and demo texts could use CC BY 4.0. The Latin passages are public domain either way.
+
+**Consequences:**
+- With A or B I will add a LICENSE file, set `package.json`, and update the README and the About page credit.
+- Third-party notices are unchanged.
+- **I will not change the licence until you approve.**
+
+### D5 — Latin pronunciation (Pending; the wording was corrected now)
+
+**Reassessment:**
+- **Classical (restored) pronunciation:** what most university and school Latin courses teach.
+  - c and g are always hard; v = /w/; ae = /ai/; distinctive vowel length; stress set by syllable weight.
+- **Ecclesiastical (Italianate) pronunciation:** used in church Latin and choral singing.
+  - c and g are soft before e and i; ae and oe = /e/; v = /v/; vowel length usually not distinguished.
+- **What Imitatio does today:** an **Italian** voice reading Latin spelling.
+  - It produces something close to Ecclesiastical pronunciation, because Italian spelling rules resemble it.
+  - It may still mis-stress Latin words, ignores vowel length, and has Italian vowel quality.
+  - **It is not authentic Latin pronunciation of either kind.**
+
+**Changed now (reversible wording, no new feature):**
+- The language option is now labelled "Latin (Italian voice, Ecclesiastical-style)".
+- Its note says this only approximates Ecclesiastical pronunciation, is not Classical pronunciation, and may get vowel length and stress wrong.
+- The note recommends a teacher's recording, imported as audio, for Classical pronunciation.
+- The About page, demo README and workbook test V-07 say the same.
 
 | Option | Advantages | Disadvantages |
 |---|---|---|
-| **A. Local-first installable web app (PWA)**, wrapped later as native apps (Capacitor for iOS/Android, Tauri for desktop) | One codebase; starts instantly; offline; private; free hosting | iOS stops system speech when the screen locks; no app-store presence until wrapped |
-| B. Native cross-platform app now (Flutter or React Native) | Background audio and native speech everywhere | Several times the effort; store fees and reviews; slower iteration |
-| C. Web front end with a server back end (as in v1) | Server-side voices and MP3 rendering | Hosting cost or cold starts; texts leave the device; no offline use |
+| **A. Keep the Italian-voice approximation, clearly labelled as above; recommend imported human recordings for Classical pronunciation** | No new code; honest; imported audio already works for any pronunciation | No synthetic Classical model |
+| B. Add eSpeak NG's Latin voice as a "Classical (robotic)" option | Rule-based Classical consonants and vowels, offline | Robotic; the bundle becomes GPL (see D3); its rules would need checking by a Latinist |
+| C. Remove synthetic Latin and offer Latin only through imported recordings | Never presents an approximation as a model | Loses quick practice for learners without recordings |
 
-- **Recommendation: A.**
-- **Consequences:** A keeps the current code. B or C would mean a rewrite and a new privacy assessment.
+- **Recommendation: A for this release**, revisiting B with the voice work under D2, and only after a Latin teacher has checked it.
+- **Consequences:** none beyond the wording already changed.
 
-### D2 — Natural voices strategy (Pending)
-**Question:** How should Imitatio get natural-sounding voices beyond what each device provides?
+### D6 — Remote operations for 0.2.0 (Pending; local commits approved)
+Options unchanged from the previous version of this file:
+- **A.** Push the branch for review and backup, and merge to `main` (which deploys) only after the P0 device tests pass and D8 is decided.
+- **B.** Push, merge and deploy now.
+- **C.** Keep local.
 
-| Option | Advantages | Disadvantages |
-|---|---|---|
-| **A. Device voices now; optional offline neural voices (Piper) later; optional bring-your-own-key cloud voices after that** | Free, private, offline; consistent quality later; enables MP3 export | Each neural voice is a 20–75 MB download; no Latin neural voice |
-| B. Also restore edge-tts through a small self-hosted helper | Excellent free voices in all languages | Unofficial service that can stop working; needs a server; sends text to Microsoft |
-| C. Cloud voices first (Azure, Google or ElevenLabs key required) | Best quality immediately | Paid; online only; documents go to a third party |
+**Recommendation: A.** I will not push, merge or deploy without your explicit instruction.
 
-- **Recommendation: A.**
-- **Consequences:** A changes nothing now. B or C changes the privacy model and needs an updated privacy statement.
+### D7 — Isolated preview environment (Pending; prepared, not published)
 
-### D3 — Open-source licence (Pending; the code is "all rights reserved" until decided)
-**Question:** Which licence should Imitatio use?
+**Prepared:**
+- `npm run build:preview` builds a test version with its own name ("Imitatio Preview (test build)"), manifest id, theme colour and a visible banner.
+- **Isolation by origin was verified in Chrome** (`testing/preview/isolation-check.mjs`): IndexedDB, localStorage, service workers, Cache Storage and app identity are all separate on a different origin. The same check shows that a sub-path of the same origin is **not** isolated.
+- Details and setup steps are in [docs/PREVIEW.md](docs/PREVIEW.md).
 
-| Option | Advantages | Disadvantages |
-|---|---|---|
-| **A. GPL-3.0-or-later** | Allows bundling eSpeak-NG-based engines (Piper, eSpeak Latin); keeps derivatives open | Others cannot reuse the code in closed-source apps |
-| B. MIT | Most permissive and simple | GPL voice engines must stay separately loaded modules |
-| C. Keep private for now | Decide later | No outside contributions; a public repository without a licence is legally unclear to users |
+| Option | Who can open it | Separate origin | Needs | Notes |
+|---|---|---|---|---|
+| **A. Tailscale Serve from your Mac** (`https://<your-mac>.<tailnet>.ts.net`) | **Private and authenticated**: only devices signed in to your Tailscale account | Yes | Free Tailscale account; the app on Mac, iPhone and Android; the Mac awake while testing | Nothing is uploaded to a host; valid HTTPS certificate; phones can install the app and use the microphone |
+| B. Cloudflare Pages + Cloudflare Access | **Private and authenticated** (one-time e-mail code) if an Access policy covers *every* preview address | Yes (`*.pages.dev`) | Cloudflare account; Zero Trust free plan; correct policy setup | Hosted copy, always available. Without the Access policy the address is public. An installed iPhone app may need to sign in again when the Access session expires |
+| C. Netlify, Vercel or GitHub Pages in a separate project | **Public** (unlisted): anyone with the link can open it. Free-plan password protection is not available on Netlify; Vercel's free protection requires a Vercel login | Yes | An account | An unlisted URL is not private |
+| D. Local HTTPS on your Wi-Fi (mkcert) | Devices on your network that trust your certificate | Yes | Installing and trusting a certificate on each phone | Fiddly on iOS; home network only |
 
-- **Recommendation: A.**
-- **Consequences:** this is needed before an experimental public release (RELEASE_READINESS R9). The chosen licence file and README section will be added; third-party licences are unchanged.
-
-### D4 — Where the new code lives (Pending)
-**Question:** Where should Imitatio v2 be published?
-
-| Option | Advantages | Disadvantages |
-|---|---|---|
-| **A. Branches of `danilotedesco/imitatio`** (`v2`, `research-informed`); `main` changes only when you approve | History and issues together | The repository carries v1's history |
-| B. A new repository | Clean history | Two repositories to maintain. **The same GitHub Pages origin** (`danilotedesco.github.io`) would share browser storage with the current site |
-| C. Local only | Nothing public | No off-site backup, no CI |
-
-- **Recommendation: A.**
-- **Consequences:** pushing a branch does not deploy. The workflow deploys only on pushes to `main`; pull requests are built and unit-tested but not deployed.
-
-### D5 — Latin pronunciation (Pending)
-**Question:** Which Latin pronunciation should Imitatio offer?
-
-| Option | Advantages | Disadvantages |
-|---|---|---|
-| A. Italian voice as an approximation (current) | Natural-sounding | Not classical pronunciation |
-| B. eSpeak-NG Latin (classical rules) | Classical, offline | Robotic voice; GPL (see D3) |
-| **C. Both, selectable per document** | Covers ecclesiastical and classical study | One more setting |
-
-- **Recommendation: C.** A is implemented; B would come with the Phase 2 voice work.
-- **Consequences:** none now.
-
-### D6 — Pushing, merging and deploying 0.2.0 (Pending)
-**Question:** What should happen to branch `research-informed`?
-
-| Option | Advantages | Disadvantages |
-|---|---|---|
-| **A. Push the branch now for review and backup; merge to `main` (which deploys) only after the P0 device tests pass and D8 is decided** | Off-machine backup; you can review the diff on GitHub; the public site stays at 0.1.0 | The branch is publicly visible (the repository is public) |
-| B. Push, merge and deploy now | Learners get 0.2 at once | No physical-device testing yet. The 0.2 database upgrade is **one-way**: a later rollback to 0.1 would lock existing users out of their library (tested: "Your library could not be opened"). Fixes must be new versions |
-| C. Keep local until the expert review and usability pilot | Most cautious | No off-site backup; longer delay |
-
-- **Recommendation: A.**
+- **Recommendation: A.** It is the only option that is private without depending on configuration at a third-party host, and the test data never leaves your devices.
+- B is the alternative if you need the preview while the Mac is off.
 - **Consequences:**
-  - A: nothing changes for current users until the merge.
-  - B: existing 0.1 users are upgraded on their next full app restart. Their data is preserved (tested in Chrome), but it cannot be opened by 0.1 again.
-- I will not push, merge or deploy without your explicit instruction.
+  - A: installing Tailscale on three devices and running one command (written in docs/PREVIEW.md).
+  - Nothing is published until you approve.
 
-### D7 — How to reach the test build from your phones (New, Pending)
-**Question:** Microphone access, installation and service workers need HTTPS. Where should the 0.2 test build run for physical-device testing?
+### D8 — Experimental release designation and migration notice (Pending; text prepared)
 
-| Option | Advantages | Disadvantages |
-|---|---|---|
-| **A. A separate preview site on a free static host with its own address** (for example a Netlify or Cloudflare Pages project connected to the `research-informed` branch, or a manual upload of `dist/`) | Real HTTPS; works on any phone; **separate origin, so preview data never mixes with the live site's data** on your devices; no change to the public site | Needs a free account with a third-party host; the address is public (unlisted) while it exists; the host sees access logs |
-| B. Deploy 0.2 to the existing GitHub Pages site | No new account | This *is* the public release (see D6). It upgrades every visitor's data, and tests cannot be repeated against 0.1 |
-| C. Local HTTPS on your Wi-Fi (a self-signed certificate made with mkcert, `vite preview --https`) | Nothing leaves your network; no account | You must install and trust a certificate on each phone; more setup; works only at home |
+**Prepared, not active** (in [docs/RELEASE_NOTES_DRAFT.md](docs/RELEASE_NOTES_DRAFT.md)):
+- the "Experimental" label wording;
+- the release note;
+- the description of the migration notice.
 
-- **Recommendation: A**, with the preview removed after testing. If you prefer no third party, choose C and I will write step-by-step instructions.
-- **Consequences:**
-  - A: a public test address exists until removed.
-  - B: equivalent to D6-B.
-  - C: about 30 minutes of setup per device.
-
-### D8 — Form of the first public release of 0.2 (New, Pending)
-**Question:** When the device tests pass, how should 0.2 be published?
+The in-app pre-upgrade screen is already implemented: it shows only to existing 0.1 users and offers a backup before their library is upgraded.
 
 | Option | Advantages | Disadvantages |
 |---|---|---|
-| **A. "Experimental" release**: a visible label in the app and README ("Experimental: research-informed, effectiveness not yet studied"), a release note asking existing users to export a backup, and known limitations linked | Honest; lets learners use it while evaluation continues; matches RELEASE_READINESS §2 | Some users may be put off by the label |
-| B. Wait for the expert review and usability pilot before any public release | Stronger evidence of usability | Months of delay; current users stay on 0.1 |
-| C. Ordinary release without an experimental label | Simpler | Risks implying more evidence than exists |
+| **A. Experimental release**: label in the app (About and Settings) and README, release note with the backup advice, known limitations linked | Honest; lets learners use it while evaluation continues | Some users may be put off by the label |
+| B. Wait for the expert review and usability check | More evidence | Delay; 0.1 users stay on 0.1 |
+| C. Ordinary release without a label | Simpler | Implies more evidence than exists |
 
 - **Recommendation: A.**
-- **Consequences:** A needs a small text change (label and release note), which I can prepare for your approval. It adds no claim of effectiveness.
+- **Consequences:** the label text goes into the app only when you approve.
 
-### D9 — Usability pilot, expert review and ethics (New, Pending)
-**Question:** How should the human evaluations be run?
+### D9 — Informal usability evaluation (Pending; materials prepared, no recruitment)
+
+**Prepared** in [docs/USABILITY_KIT.md](docs/USABILITY_KIT.md): information sheet, consent statement for informal product feedback, facilitator script, five core tasks, the SUS questionnaire (wording and scoring to be checked against Brooke 1996 before use), observation sheet and debrief.
+
+**No participant has been contacted. Nothing is research data.**
 
 | Option | Advantages | Disadvantages |
 |---|---|---|
-| **A. First a small informal usability check (3–5 people you know) and 1–2 expert reviews as product feedback, with no publication of data; later a formal study under ethics approval** | Fast, low burden; improves the app before a study | Results cannot be published as research |
-| B. Run the usability pilot as research from the start, with institutional review board (IRB) review at your university | Publishable; ethically documented | Slower (review weeks); consent forms and data management plan needed |
-| C. Postpone all human evaluation | No effort now | Release decisions without user evidence |
+| **A. Informal check with 3–5 people you know, as product feedback, no publication; formal study later under ethics approval** | Fast; improves the app | Not publishable as research |
+| B. Treat it as research from the start, with IRB review | Publishable | Weeks of review; consent and data-management plan |
+| C. Postpone | No effort | Release without any user evidence |
 
-- **Recommendation: A.** Ask your IRB office whether informal product feedback needs review (rules differ by institution; I cannot determine this for you).
-- **Consequences:** A requires a short information sheet and consent wording (VALIDATION_PLAN §3 has the protocol). B adds an IRB application. Activity exports remain user-initiated in all options.
+- **Recommendation: A**, after asking your IRB office whether informal product feedback needs review. I cannot determine this for you.
 
 ---
 
@@ -157,7 +179,7 @@ Nine decisions are open. None has been assumed. Development so far followed the 
 | A20 | Microphone released whenever practice pauses or stops | Privacy; the OS indicator should reflect real use |
 | A21 | Service worker update by prompt instead of automatic reload | An automatic reload could interrupt practice |
 | A22 | Same-language voices with another regional accent are offered and labelled; another language is never substituted silently | Better than "no voice" while staying honest |
-| A23 | Human audio import with manual segmentation only; imported audio and recordings are not in backups | No automatic transcription/alignment (Phase 3, unvalidated); keeps backups small; documented in KNOWN_ISSUES |
+| A23 | Human audio import with manual segmentation only; ~~imported audio and recordings are not in backups~~ (backup part superseded by A36) | No automatic transcription/alignment (Phase 3, unvalidated); keeps backups small; documented in KNOWN_ISSUES |
 | A24 | Optional reflection (1–5 self-report) is off by default and never used for scheduling | Respect for the learner's time; self-report is not a validated measure |
 | A25 | Activity export is user-initiated and contains no text, audio, titles or voice names | Research-friendly without telemetry (docs/DATA_DICTIONARY.md) |
 | A26 | `npm audit fix --force` not applied | It would downgrade vite-plugin-pwa to 1.1.0 (breaking); the 4 moderate findings are in build-time dependencies only |
@@ -165,14 +187,24 @@ Nine decisions are open. None has been assumed. Development so far followed the 
 | A28 | Pronunciation analysis, alignment, pitch/rhythm visualisation and automatic feedback (Priority 3) not implemented | Require validated methods; documented in ROADMAP Phase 3 |
 | A29 | `MicRecorder` cancels a microphone request that is still pending when practice pauses or stops; a stream that arrives later is stopped at once | Found in the pre-release review: a pause during microphone start-up could leave the microphone open |
 | A30 | When an older Imitatio tab blocks the database upgrade, the app shows a message instead of waiting silently | Found in the pre-release review; tested with fake-indexeddb and in real Chrome |
-| A31 | `<main>` is focusable only while the skip link sends focus to it | With a permanent `tabIndex=-1`, WebKit moved focus to `<main>` on every mouse click on a button (found in the WebKit run). A missed first click seen in the same run was traced to inconsistent synthetic mouse coordinates in Playwright's WebKit on macOS 12, not to the app (VALIDATION_REPORT §0.3) |
+| A31 | `<main>` is focusable only while the skip link sends focus to it | With a permanent `tabIndex=-1`, WebKit moved focus to `<main>` on every mouse click on a button (found in the WebKit run). ~~A missed first click seen in the same run was traced to inconsistent synthetic mouse coordinates…~~ Corrected by A42: the missed click was an app defect |
 | A32 | Recordings that the browser refuses to store are kept for the current page and the learner is told | Safari private browsing cannot store audio in IndexedDB (found by the WebKit run); previously the failure was silent |
 | A33 | Segmentation rules: "chap." is an abbreviation; after "a.m.", "p.m.", "etc.", "ecc.", "usw." a capital starts a new sentence; German street abbreviations ("…str. 12"); four-digit years are not German ordinals | Errors found with the multilingual demo texts |
 | A34 | Unit coverage measured with `@vitest/coverage-v8@5.1.2` (exact version, dev dependency); supersedes A27 | Requested in the pre-release brief; MIT licence; `npm audit` unchanged |
 | A35 | Cross-engine e2e runs use Playwright 1.48 in a separate folder on macOS 12; the project stays on 1.65 | Playwright 1.65 has no browser builds for macOS 12; 1.48 is the last with WebKit and Firefox builds for it |
+| A36 | Two backups: "without audio" (JSON, format version 3, now with settings) and "complete" (ZIP: `manifest.json` with SHA-256 for every file, `data.json`, `audio/…`). Supersedes the backup part of A23 | §6 of the stabilization brief. ZIP via fflate (MIT, already a dependency), loaded only when used; audio stored uncompressed and streamed to limit memory |
+| A37 | Every restore is one IndexedDB transaction that is explicitly aborted on any error; a complete restore checks free space first and can fall back to restoring without audio | A real defect was found: a failed restore left partial writes. "Nothing is changed if a restore fails" is now tested |
+| A38 | Before upgrading a 0.1 library, a one-time screen offers a backup; the 0.1 library is detected with `indexedDB.databases()` and read at its own version, without upgrading | §7: the upgrade is one-way; the backup is the demonstrated way back (testing/upgrade/run.sh restores it in 0.1). No rollback of the database itself is promised |
+| A39 | Preview build channel (`IMITATIO_CHANNEL=preview`): own manifest id/name/colour and a banner; isolation comes from a separate origin, not from a different database name | §8; verified by testing/preview/isolation-check.mjs |
+| A40 | Unit-test failures are written to `test-logs/unit-failures.jsonl` (name, error, stack, seed, environment); `npm run test:repeat` reruns in shuffled order | §4: the intermittent failure was not reproduced in 35 runs; it stays open in KNOWN_ISSUES |
+| A41 | Latin is labelled "Italian voice, Ecclesiastical-style", with a note that it is not Classical pronunciation (option A of D5, wording only) | §2 D5: an Italian approximation must not be presented as authentic Latin |
+| A42 | No style on `button:active` | In WebKit any `:active` style change caused a re-layout on mouse-down that moved a button at the bottom of a scrolled page; the click was lost (VALIDATION_REPORT §00). Corrects A31's attribution |
+| A43 | e2e options `persistentContext`, `offlineSwitch`, `syntheticMic` (tests/e2e/support.ts); WebKit runs with a persistent profile and an offline-capable test server | WebKit's ephemeral context blocks IndexedDB blobs and `context.setOffline` does not reach the service worker there: these were automation limitations, not app defects |
 
 ## Human approvals log
 
 | Date | Item | Decision |
 |---|---|---|
-| — | — | (none yet) |
+| 6 Dec 2026 | D1, D2, D4 | Option A (provisional direction) |
+| 6 Dec 2026 | D6 | Local commits on `research-informed` approved; push, merge and deploy still need approval |
+| 6 Dec 2026 | D3, D5, D7, D8, D9 | Asked for recommendations and preparation only; still pending |

@@ -4,9 +4,9 @@ Only validation that has actually been carried out is reported here. What has no
 
 | Area | Status |
 |---|---|
-| Technical: automated tests in Chrome (engine level) | **Completed** for v0.2.0 release candidate 2 (§0) |
-| Technical: other browser engines (Firefox, WebKit) | **Partly completed**: automated runs in Firefox 131 and WebKit 18.0 (Playwright 1.48) with every failure classified (§0.3). This is **not** testing in Safari or on an iPhone |
-| Technical: upgrade from 0.1, blocked tab, rollback | **Completed in desktop Chrome** (§0.4). Not tested on a phone |
+| Technical: automated tests in Chrome (engine level) | **Completed** for release candidate 3 (§00) |
+| Technical: other browser engines (Firefox, WebKit) | **Completed as automation**: Firefox 131 and 159, WebKit 18.0 (desktop, iPhone-sized, private), all passing, every failure classified (§00.2). This is **not** testing in Safari or on an iPhone |
+| Technical: upgrade from 0.1, backup, recovery | **Completed in desktop Chrome and unit tests** (§00.4). Not tested on a phone |
 | Technical: physical devices (iPhone, iPad, Android, Windows, Mac Safari) | **Outstanding**: not executed. Workbook ready (`testing/imitatio-test-workbook.html`) |
 | Real voices and real microphones | **Outstanding**: not executed |
 | Accessibility | **Partly completed**: automated checks only; no screen-reader session |
@@ -15,6 +15,84 @@ Only validation that has actually been carried out is reported here. What has no
 | Educational effectiveness | **Outstanding**: no study conducted; **Imitatio's effectiveness is not validated** |
 
 ---
+
+## 00. Stabilization, release candidate 3 (6 December 2026)
+
+This section supersedes §0 for the current state. §0 and §1 are kept as records.
+
+Evidence types are as in §0. **Physical device: none.** Nothing here was tested on a phone, a tablet, or with a real voice or microphone. Playwright's WebKit on macOS is not Safari on an iPhone.
+
+### 00.1 Environment and final results
+
+macOS 12.7.6, Node v24.13.0. Build: `npm run build` (production channel), commit of this section.
+
+| Suite | Engine and version | Result |
+|---|---|---|
+| Type check (`tsc --noEmit`) | — | Pass |
+| Unit (`npm test`) | Node, fake-indexeddb | **193 passed / 193** (15 files) |
+| Unit, repeated (`npm run test:repeat`) | Node | 20/20 runs passed in shuffled order; 15/15 under 16 CPU-stress processes |
+| e2e desktop (`npm run test:e2e`) | Chrome 150.0.7871.125 (system), Playwright 1.65.2 | 40 passed, 1 skipped (on-demand screenshots) |
+| e2e `firefox` | Firefox 131.0, Playwright 1.48.2 | 37 passed, 1 skipped (on-demand screenshots) |
+| e2e `firefox` (current engine) | Firefox 159.0, Playwright 1.65.2 (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=mac14`: an unofficial build for this macOS) | 40 passed, 1 skipped (desktop and mobile projects together) |
+| e2e `firefox-mobile` (412×915, touch) | Firefox 131.0 | 3 passed (after X-07) |
+| e2e `webkit` (persistent profile, synthetic microphone) | WebKit 18.0, Playwright 1.48.2 | 37 passed, 1 skipped (after X-06 and X-10) |
+| e2e `webkit-iphone` (iPhone 13 emulation) | WebKit 18.0 | 3 passed (after X-06) |
+| e2e `webkit-private` (ephemeral context) | WebKit 18.0 | 2 passed |
+| Upgrade and recovery (`testing/upgrade/run.sh`) | Chrome 150.0.7871.125 | Pass |
+| Preview isolation (`testing/preview/isolation-check.mjs`) | Chrome 150.0.7871.125 | 8/8 checks pass |
+| Unit coverage | v8 | 41.0% statements, 35.4% branches, 30.2% functions, 42.9% lines (targets: TECHNICAL_ASSESSMENT §15) |
+
+**Current engines.** The current Playwright WebKit build (2251, WebKit 26) does not start on macOS 12 (`dyld: Library not loaded: libswift_StringProcessing.dylib`). WebKit 18.0 is the newest that runs here. A run on WebKit 26 needs macOS 14 or later, and Safari on an iPhone needs the device tests.
+
+### 00.2 Cross-browser failure matrix
+
+Every Firefox or WebKit failure seen in this round. No test was removed and no assertion was weakened. Where a test changed, the change is stated.
+
+| ID | Engine | Test / expected | Observed | Root cause | Class | Resolution | Implication for users |
+|---|---|---|---|---|---|---|---|
+| X-01 | WebKit 18.0 | ~17 tests after the offline test; each expects the page to load | `page.goto: The network connection was lost` | The offline test failed before switching the network back on, and every later test ran offline | **Test defect** | The fixture restores the network after every test, whatever happens (tests/e2e/support.ts) | None |
+| X-02 | WebKit 18.0 | "imported text cannot run scripts": click "Save and practise", expect the practice screen | The click did nothing; the review screen stayed | On mouse-down, any style on `button:active` made WebKit re-lay out and drop 26 px of stale height. On a page scrolled to the bottom the scroll position was clamped, the button moved, and the mouse-up landed on the card, so no click. Bisection: removing `text-wrap`, the textarea or the fieldset, or `display:block` on the card also stabilised it. WebKit's exact internal cause was not identified | **App defect** (triggered by a WebKit layout behaviour) | `:active` style removed (DECISIONS A42). Verified in 3 WebKit tests that clicked buttons at the page bottom | Mac Safari users with a mouse or trackpad could have had a click ignored at the bottom of long screens. Not known whether touch on an iPhone was affected; device test C-tests cover it |
+| X-03 | WebKit 18.0 | Recordings and imported audio are stored | `BlobURLs are not yet supported` / IndexedDB refuses Blobs | Playwright's default WebKit context is ephemeral, which behaves like private browsing | **Automation limitation** (and a real Safari private-mode behaviour) | `webkit` projects use a persistent profile. The private behaviour is tested separately (`webkit-private`, 2 tests): import and recording are refused **with an explanation** (graceful degradation; the import message was an app defect, now fixed) | In Safari private windows, audio cannot be stored; the app now says why |
+| X-04 | WebKit 18.0 | Offline: reload with the network off | Page loaded from the network anyway | `context.setOffline` does not reach WebKit's service worker | **Automation limitation** | Test server with a network switch that drops connections (tests/support/offline-switch-server.mjs), used in all engines | None |
+| X-05 | WebKit 18.0 | Recording and comparison | `getUserMedia` fails: no fake microphone in WebKit automation | No fake-device flag in WebKit | **Automation limitation** | Synthetic microphone: `getUserMedia` replaced by a 220 Hz Web Audio stream, so MediaRecorder, storage and playback run for real. The permission prompt and real microphones are **not** covered | Permission prompts and real microphones are tested only on devices (R-01 to R-08) |
+| X-06 | WebKit 18.0 (`webkit`, `webkit-iphone`) | Offline: reload with the network off | `FetchEvent.respondWith received an error: TypeError: Load failed` | In this WebKit build, a **persistent** profile silently drops every Cache Storage write: `cache.put()` resolves but `cache.keys()` stays empty (shown with a minimal probe outside the app). The precache was therefore empty. In an ephemeral context the same probe stores entries | **Browser-build / automation limitation** | The two offline tests run in an ephemeral context in all engines (`test.use({ persistentContext: false })`, commented); they do not need stored audio. Assertions unchanged | None known for Safari. **Offline on an iPhone must be confirmed on the device (I-03)** |
+| X-07 | Firefox 131.0 (`firefox-mobile`) | Mobile layout test taps Play | `locator.tap: The page does not support tap` | The project lacked `hasTouch` (Firefox has no `isMobile` emulation) | **Test defect** | `hasTouch: true` in the project | None |
+| X-08 | WebKit 18.0 | Keyboard: Tab reaches "Skip to content" | Focus skipped the link | Safari's default: Tab moves only between form fields; Option-Tab reaches links | **Browser behaviour** | The test presses Option-Tab in WebKit (`linkTabKey`) | Documented in KNOWN_ISSUES (Accessibility) |
+| X-09 | WebKit 26 (Playwright 1.65) | Run the suite on the current WebKit | Browser does not start (`dyld`) | Build requires macOS 14+ | **Platform limitation** | WebKit 18.0 used; noted above | None; device tests needed |
+| X-10 | WebKit 18.0 (once, under load) | Keyboard test: Tab reaches "Skip to content" right after opening | Link not focused | The test pressed Tab before the app had rendered: since this release the app first checks for an older library (up to 1.5 s) | **Test defect** (race) | The test waits for the main navigation before pressing Tab; assertion unchanged | None: a user cannot press Tab on a page that has not appeared |
+
+**Unresolved:** none in the automated suites after the fixes above, apart from §00.3.
+
+### 00.3 Intermittent unit failure (unresolved)
+
+- **Seen once** in release candidate 2: one failed test out of 178 in a run started right after a full e2e run. Its name was not captured.
+- **Not reproduced:** 15 runs under 16 CPU-stress processes; 20 runs in shuffled order with recorded seeds (`npm run test:repeat`).
+- **Candidate made robust:** a storage test waited a fixed 20 ms for a blocked-upgrade flag; it now waits for the condition (up to 2 s). This is a likely cause, **not a proven one**.
+- **Logging now in place:** every failed unit test is appended to `test-logs/unit-failures.jsonl` with test name, error, stack, seed, shuffle flag, commit, Node version, platform, CPU count, load and free memory. Checked with a deliberate failure (then removed).
+- **Status: unresolved.** If it recurs, the log identifies it.
+
+### 00.4 Backup, recovery and migration
+
+| Check | Evidence | Result |
+|---|---|---|
+| Backup without audio (format 3, with settings): round-trip; formats 1–2 still restore | U, e2e (Chrome, Firefox, WebKit) | Pass |
+| Restore failing part-way leaves the library unchanged | U (forced error after some writes) | Pass. **Defect found and fixed:** partial writes were committed before |
+| Complete backup round-trip, byte for byte (recordings and imported audio) | U; e2e in Chrome, Firefox 131 and WebKit 18 (imported audio, split, transcript) | Pass |
+| Duplicates (restore twice) | U | No duplicates; statistics not doubled |
+| Damaged checksum, truncated ZIP, foreign ZIP, missing manifest, newer format | U | Rejected with a message; nothing changed |
+| Interrupted restore (audio refused) and fallback to restore without audio | U | Pass |
+| Not enough storage | U (estimate below the backup size) | Refused before writing |
+| Orphaned audio (no matching text) | U | Skipped and counted |
+| v1 library detected without being upgraded; nothing created | U | Pass |
+| Realistic migration (60 texts, 240 recordings, a year of statistics) | U | All data present |
+| Migration failing part-way leaves version 1 intact; retry succeeds | U | Pass |
+| 0.1 → 0.2 in real Chrome: backup from the upgrade screen; 0.1 refuses the upgraded library; delete; backup restored in 0.1 | S (`testing/upgrade/run.sh`) | Pass |
+| Memory and speed with large libraries on phones | — | **Not measured** (workbook D-07, D-08) |
+
+### 00.5 Preview isolation
+
+`testing/preview/isolation-check.mjs` in Chrome: two origins (production and preview builds) share no IndexedDB, local storage, service worker, Cache Storage or manifest; the banner appears only in the preview. The same two builds on one origin with a `/preview/` path **do** share data, which shows that a path is not enough. Details and hosting options: docs/PREVIEW.md.
+
 
 ## 0. Pre-release validation, release candidate 2 (6 December 2026)
 
