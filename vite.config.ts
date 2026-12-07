@@ -19,6 +19,15 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __APP_CHANNEL__: JSON.stringify(channel) },
   plugins: [
     react(),
+    // The licence and the third-party notices travel with the built site (minification drops
+    // most libraries' licence comments). Linked from the About page.
+    {
+      name: 'imitatio-licence-files',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'LICENSE.txt', source: readFileSync(new URL('./LICENSE', import.meta.url), 'utf8') });
+        this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.txt', source: readFileSync(new URL('./THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8') });
+      },
+    },
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -40,9 +49,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,txt}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
+        // Opening the licence files must show them, not the app.
+        navigateFallbackDenylist: [/\.txt$/],
       },
     }),
   ],

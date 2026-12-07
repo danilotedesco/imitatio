@@ -102,6 +102,11 @@ export function About() {
         <h2 style={{ fontSize: '1rem' }}>Privacy</h2>
         <p>Your texts, recordings, marks and statistics stay in this browser on this device. Imitatio has no server, account, analytics or tracking. Voices marked “online” are speech services of your browser or system vendor: the text being read is sent to them. Exports happen only when you choose them.</p>
       </section>
+
+      <section className="card flat stack small muted">
+        <h2 style={{ fontSize: '1rem' }}>Licence</h2>
+        <p>Imitatio {__APP_VERSION__} is free software under the <a href="./LICENSE.txt" target="_blank" rel="noopener">MIT licence</a>. Copyright © 2026 Danilo Tedesco. It includes open-source libraries under their own licences: <a href="./THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">third-party notices</a>.</p>
+      </section>
     </div>
   );
 }

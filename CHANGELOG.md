@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.3.0] — unreleased (branch `bilingual`) — Bilingual reading, quick units, new visual identity
+## [0.3.0] — 2026-12-07 — Bilingual reading, quick units, new visual identity (experimental)
 
 ### Added
 - **Optional translation for any text document** ("bilingual reading"):
@@ -23,6 +23,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - New colour palette and visual hierarchy in light, dark and sepia: teal-green for listening and primary actions, amber for "your turn" (speaking and waiting), soft blue for translations, muted red for recording. Countdown ring turns amber during your turn; phase labels are tinted pills; clearer selected states, navigation indicator, library cards, focus rings and headings. All text pairs meet WCAG 4.5:1 and indicators 3:1 (automated test).
 - `lang` attributes on practice and translation text (correct screen-reader pronunciation and hyphenation).
 - Web-app manifest theme colour, favicon and app icons (including the maskable and Apple touch icons) use the new teal `#39796B`.
+- Licensed under MIT. The licence and the third-party notices are served with the app (LICENSE.txt, THIRD_PARTY_NOTICES.txt, also offline) and linked from the About page.
 
 ### Data
 - Documents may carry an optional `translation` field. No IndexedDB version change; backups stay at format 3 and are compatible in both directions (0.2 restores a 0.3 backup and keeps the translation). A damaged translation or corrected alignment in a backup is left out without losing the document, and the restore message says how many were left out.
